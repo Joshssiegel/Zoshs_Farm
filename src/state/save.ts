@@ -45,14 +45,19 @@ function isSaveData(data: unknown): data is SaveData {
   );
 }
 
-export function loadSave(store: KeyValueStore): SaveData {
+/** The stored save, or null when there is none that can be read. */
+export function readSave(store: KeyValueStore): SaveData | null {
   try {
     const raw = store.getItem(SAVE_KEY);
     const data: unknown = raw === null ? null : JSON.parse(raw);
-    return isSaveData(data) ? data : defaultSave();
+    return isSaveData(data) ? data : null;
   } catch {
-    return defaultSave();
+    return null;
   }
+}
+
+export function loadSave(store: KeyValueStore): SaveData {
+  return readSave(store) ?? defaultSave();
 }
 
 export function writeSave(store: KeyValueStore, save: SaveData): boolean {
