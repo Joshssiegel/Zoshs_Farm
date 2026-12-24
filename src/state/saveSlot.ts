@@ -1,54 +1,57 @@
-import type { FishId } from '../logic/fish';
-import { loadSave, readSave, writeSave, type KeyValueStore, type SaveData, type Settings } from './save';
+import { BAD_SAVE_KEY, defaultSave, OLD_SAVE_KEY, parseSave, SAVE_KEY, type KeyValueStore, type SaveData } from './save';
+
+/** Holds the id of the tab that is playing. */
+export const TAB_KEY = 'zoshsFarm.tab';
 
 /**
- * Combines this tab's save with the stored one. XP and catch counts only ever grow, so the higher
- * of each is right. Returns `mine` itself when there is nothing new.
+ * The save in the browser's storage. Only one tab plays at a time: opening the farm claims it, and a
+ * tab that has lost its claim can no longer write, so it can never overwrite newer progress. (Two
+ * worlds that both spend and earn cannot be merged the way fishing counts could.)
  */
-function merge(mine: SaveData, stored: SaveData, settings: Settings): SaveData {
-  const caught = { ...mine.caught };
-  for (const [id, count] of Object.entries(stored.caught) as [FishId, number][]) {
-    caught[id] = Math.max(caught[id] ?? 0, count);
-  }
-  const xp = Math.max(mine.xp, stored.xp);
-  const same =
-    xp === mine.xp &&
-    Object.entries(caught).every(([id, count]) => mine.caught[id as FishId] === count) &&
-    settings.night === mine.settings.night &&
-    settings.muted === mine.settings.muted;
-  return same ? mine : { version: 1, xp, caught, settings };
-}
-
-/** The save as one tab holds it, kept in step with other tabs that share the storage. */
-export function createSaveSlot(store: KeyValueStore) {
-  let current = loadSave(store);
-  /** The last write failed, so the stored settings are older than ours. */
-  let unsaved = false;
-
-  /** Takes in anything newer in storage. Missing or unreadable storage changes nothing. */
-  const refresh = (): SaveData => {
-    const stored = readSave(store);
-    if (stored) current = merge(current, stored, unsaved ? current.settings : stored.settings);
-    return current;
+export function createSaveSlot(store: KeyValueStore, tabId: string, newSeed: () => number = () => 1) {
+  const owned = (): boolean => {
+    try {
+      const holder = store.getItem(TAB_KEY);
+      return holder === null || holder === tabId;
+    } catch {
+      // No storage, so no other tab to clash with.
+      return true;
+    }
   };
-
+  const put = (key: string, value: string): boolean => {
+    try {
+      store.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   return {
-    get current() {
-      return current;
+    owned,
+    /** Makes this the tab that plays, and reads the latest save. */
+    claim(): SaveData {
+      put(TAB_KEY, tabId);
+      let raw: string | null = null;
+      try {
+        raw = store.getItem(SAVE_KEY);
+      } catch {
+        // Unreadable storage plays like an empty one.
+      }
+      if (raw === null) return defaultSave(newSeed());
+      const save = parseSave(raw);
+      if (!save) {
+        put(BAD_SAVE_KEY, raw);
+        return defaultSave(newSeed());
+      }
+      if (save.past && !save.me) {
+        put(OLD_SAVE_KEY, raw);
+        save.world.seed = newSeed();
+      }
+      return save;
     },
-    refresh,
-    /**
-     * Runs a pure step on the save. A step that changes it is run again on the latest stored data,
-     * so a tab that has fallen behind cannot overwrite newer progress.
-     */
-    apply<T extends { save: SaveData }>(step: (save: SaveData) => T): T {
-      const before = current;
-      let result = step(before);
-      if (result.save === before) return result;
-      if (refresh() !== before) result = step(current);
-      current = result.save;
-      unsaved = !writeSave(store, current);
-      return result;
-    },
+    /** False when another tab has taken over, or storage refused. */
+    write: (save: SaveData): boolean => owned() && put(SAVE_KEY, JSON.stringify(save)),
   };
 }
+
+export type SaveSlot = ReturnType<typeof createSaveSlot>;

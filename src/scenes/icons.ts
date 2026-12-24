@@ -3,7 +3,7 @@ import { canvasPaint, type Paint } from './pixels';
 /** The HUD button icons, drawn on a 10x10 pixel grid. */
 export const ICON_SIZE = 10;
 
-export type IconId = 'fish' | 'sound' | 'muted' | 'sun' | 'moon';
+export type IconId = 'fish' | 'sound' | 'muted' | 'book' | 'map' | 'leave' | 'hammer';
 
 const INK = '#fff';
 
@@ -34,12 +34,33 @@ const ICONS: Record<IconId, (b: Paint) => void> = {
       b(9 - i, 3 + i, 1, 1, INK);
     }
   },
-  sun(b) {
-    b(3, 3, 4, 4, '#ffe066');
-    for (const [x, y] of [[4, 0], [5, 0], [4, 9], [5, 9], [0, 4], [0, 5], [9, 4], [9, 5], [1, 1], [8, 1], [1, 8], [8, 8]] as const) b(x, y, 1, 1, '#ffe066');
+  book(b) {
+    b(0, 1, 4, 7, INK);
+    b(6, 1, 4, 7, INK);
+    b(4, 2, 2, 7, INK);
+    for (const y of [3, 5]) {
+      b(1, y, 2, 1, '#24603d');
+      b(7, y, 2, 1, '#24603d');
+    }
   },
-  moon(b) {
-    for (const [x, y, w] of [[3, 0, 3], [2, 1, 3], [1, 2, 3], [1, 3, 3], [1, 4, 3], [1, 5, 4], [1, 6, 5], [2, 7, 7], [3, 8, 5]] as const) b(x, y, w, 1, '#fdf0c2');
+  map(b) {
+    b(0, 1, 3, 8, INK);
+    b(3, 0, 1, 8, '#a9d8b8');
+    b(4, 1, 3, 8, INK);
+    b(7, 0, 3, 8, '#d8efe0');
+    b(5, 3, 2, 2, '#e5484d');
+    b(1, 5, 1, 1, '#24603d');
+    b(3, 6, 1, 1, '#24603d');
+  },
+  leave(b) {
+    for (let i = 0; i < 5; i++) b(4 - i, i, 2 + i * 2, 1, INK);
+    b(1, 5, 8, 5, INK);
+    b(4, 6, 2, 4, '#24603d');
+  },
+  hammer(b) {
+    b(1, 1, 7, 3, INK);
+    b(8, 2, 1, 1, INK);
+    b(4, 4, 2, 6, '#f0cf9c');
   },
 };
 

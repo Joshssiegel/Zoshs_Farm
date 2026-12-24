@@ -1,5 +1,7 @@
 # Holiday Fishing: build plan
 
+> The fishing build below is done, and the "bigger game" at the end has since been started: see `README.md` and `NOTES.md`.
+
 ## Goal
 A cozy pixel-art fishing game for two people (Josh and his girlfriend), playable on phones and installable to the home screen. This build covers **fishing only**.
 

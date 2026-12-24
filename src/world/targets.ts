@@ -1,0 +1,76 @@
+import type { NpcId } from '../logic/townsfolk';
+import { bedAt, houseFootprint, nodeAt, T, terrainAt, TILE } from './map';
+import { mapOf, nodeGrown, placedRect } from './space';
+import type { Player, Target, World } from './state';
+
+/** How far the player can reach, in pixels, from a point just in front of them. */
+const REACH = 15;
+export const FOE_REACH = 30;
+
+export function facing(player: Player): { x: number; y: number } {
+  return { down: { x: 0, y: 1 }, up: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[player.dir];
+}
+
+/** Distance from a point to a block of tiles, 0 inside it. */
+function gap(px: number, py: number, x: number, y: number, w: number, h: number): number {
+  const dx = Math.max(x * TILE - px, 0, px - (x + w) * TILE);
+  const dy = Math.max(y * TILE - py, 0, py - (y + h) * TILE);
+  return Math.hypot(dx, dy);
+}
+
+/** What the player would act on now. The same answer drives the button's label and the act itself. */
+export function targetFor(world: World, player: Player): Target | null {
+  const map = mapOf(world, player.map);
+  const ahead = facing(player);
+  const px = player.x + ahead.x * 10;
+  const py = player.y - 4 + ahead.y * 10;
+  let best: Target | null = null;
+  let nearest = Infinity;
+  const consider = (target: Target, distance: number, reach = REACH) => {
+    if (distance <= reach && distance < nearest) {
+      nearest = distance;
+      best = target;
+    }
+  };
+
+  if (player.map === 'house') {
+    const bed = bedAt(world.home.tier);
+    consider({ type: 'bed' }, gap(px, py, bed.x, bed.y, 1, 2), 10);
+    consider({ type: 'leave' }, gap(px, py, map.door.x, map.door.y, 1, 1), 10);
+  } else {
+    for (const foe of world.foes) {
+      const distance = Math.hypot(foe.x - player.x, foe.y - player.y);
+      // A grump in reach comes before anything else.
+      if (distance <= FOE_REACH) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
+    }
+    for (const npc of map.npcs) consider({ type: 'npc', id: npc.id as NpcId }, Math.max(0, gap(px, py, npc.x, npc.y, 1, 1) - 4), 14);
+    for (const bird of world.wild) {
+      const distance = Math.hypot(bird.x - px, bird.y - py);
+      if (!bird.meeting) consider({ type: 'bird', id: bird.id, kind: bird.kind }, Math.max(0, distance - 12), 14);
+    }
+    const tx = Math.floor(px / TILE);
+    const ty = Math.floor(py / TILE);
+    for (let y = ty - 1; y <= ty + 1; y++) {
+      for (let x = tx - 1; x <= tx + 1; x++) {
+        const node = nodeAt(map, x, y);
+        if (node && nodeGrown(world, node.id)) consider({ type: 'node', id: node.id }, gap(px, py, x, y, 1, 1), 9);
+        if (terrainAt(map, x, y) === T.water) consider({ type: 'water' }, 2 + gap(px, py, x, y, 1, 1), 9);
+      }
+    }
+    for (const prop of map.props) {
+      if (prop.kind !== 'workbench' && prop.kind !== 'sign') continue;
+      const target: Target = prop.kind === 'sign' ? { type: 'sign', text: prop.text ?? '' } : { type: 'bench' };
+      consider(target, gap(px, py, prop.x, prop.y, prop.w, prop.h), 10);
+    }
+    // The house's front door. The tent is one big door.
+    const house = houseFootprint(world.home.tier);
+    if (world.home.tier === 0) consider({ type: 'bed' }, gap(px, py, house.x, house.y, house.w, house.h), 8);
+    else consider({ type: 'enter' }, gap(px, py, map.door.x, map.door.y - 1, 1, 1), 9);
+  }
+  for (const p of world.home.placed) {
+    if (p.map !== player.map || p.item !== 'stove') continue;
+    const r = placedRect(p);
+    consider({ type: 'stove' }, gap(px, py, r.x, r.y, r.w, r.h), 10);
+  }
+  return best;
+}

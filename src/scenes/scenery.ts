@@ -1,3 +1,4 @@
+import type { Water } from '../logic/fish';
 import { CAST_SECONDS, type Fishing } from '../logic/fishing';
 import { anglerPose, drawAnglers, drawRodHand, ROD_BASE } from './anglers';
 import { line, type Paint } from './pixels';
@@ -13,7 +14,43 @@ const BOBBER_Y = 113;
 const WINDUP = 0.35;
 const SPLASH_SECONDS = 0.3;
 
-function drawScenery(b: Paint, now: number, night: boolean): void {
+/** The far bank, which is how you can tell the waters apart. */
+function drawFarBank(b: Paint, night: boolean, place: Water): void {
+  if (place === 'pond') {
+    const trees = night ? '#24405a' : '#4f8a6b';
+    for (let i = 0; i < 90; i += 6) {
+      const h = 8 + ((i * 7) % 9);
+      b(i, 60 - h, 6, h, trees);
+      b(i + 2, 57 - h, 2, 3, trees);
+    }
+    b(62, 43, 18, 14, night ? '#6c5a6e' : '#e9c79a');
+    for (let i = 0; i < 8; i++) b(60 + i, 42 - i, 22 - 2 * i, 1, '#a9483f');
+    b(68, 49, 5, 8, '#6b4226');
+    b(64, 46, 3, 3, '#ffe066');
+  } else if (place === 'river') {
+    // The roofs of Mistletoe Hollow.
+    b(0, 50, 90, 8, night ? '#2b4a52' : '#7fb56c');
+    for (const [x, w, h, wall, roof] of [[4, 16, 11, '#f7e6cf', '#c4574f'], [24, 20, 15, '#f3dfc0', '#7a3b52'], [48, 15, 10, '#dcecf2', '#3d7fa8'], [68, 17, 12, '#efe3f3', '#8a6bb0']] as const) {
+      b(x, 54 - h, w, h, night ? '#6c5a6e' : wall);
+      for (let i = 0; i < 7; i++) b(x - 2 + i, 53 - h - i, w + 4 - 2 * i, 1, roof);
+      b(x + 3, 57 - h, 3, 3, '#ffe066');
+      b(x + w - 6, 57 - h, 3, 3, '#ffe066');
+      b(x + w / 2 - 2, 48, 4, 6, '#6b4226');
+    }
+  } else {
+    // Snowy peaks and pines.
+    for (const [x, h] of [[18, 26], [50, 34], [78, 24]] as const) {
+      for (let i = 0; i < h; i++) b(x - i * 0.9, 57 - h + i, i * 1.8 + 1, 1, i < h * 0.4 ? (night ? '#aab4dc' : '#ffffff') : night ? '#4a5590' : '#a9bfe0');
+    }
+    b(0, 54, 90, 4, night ? '#8f9cc9' : '#eef5fc');
+    for (let i = 1; i < 90; i += 9) {
+      const h = 9 + ((i * 5) % 7);
+      for (let r = 0; r < h; r++) b(i + 3 - (r * 3) / h, 56 - h + r, 1 + (r * 6) / h, 1, r < 3 ? '#ffffff' : night ? '#24405a' : '#37717a');
+    }
+  }
+}
+
+function drawScenery(b: Paint, now: number, night: boolean, place: Water): void {
   b(0, 0, 90, 60, night ? '#1d2150' : '#ffc9a9');
   b(0, 0, 90, 24, night ? '#171a40' : '#f7b0b8');
   if (night) {
@@ -25,17 +62,7 @@ function drawScenery(b: Paint, now: number, night: boolean): void {
       b(x + 4, y - 3, w - 10, 3, '#fff3e6');
     }
   }
-  // Treeline and cabin.
-  const trees = night ? '#24405a' : '#4f8a6b';
-  for (let i = 0; i < 90; i += 6) {
-    const h = 8 + ((i * 7) % 9);
-    b(i, 60 - h, 6, h, trees);
-    b(i + 2, 57 - h, 2, 3, trees);
-  }
-  b(62, 43, 18, 14, night ? '#6c5a6e' : '#e9c79a');
-  for (let i = 0; i < 8; i++) b(60 + i, 42 - i, 22 - 2 * i, 1, '#a9483f');
-  b(68, 49, 5, 8, '#6b4226');
-  b(64, 46, 3, 3, '#ffe066');
+  drawFarBank(b, night, place);
   // Water.
   b(0, 57, 90, 103, night ? '#20356b' : '#2f7fc1');
   for (const [x, y] of [[6, 66], [60, 72], [30, 85], [70, 110], [12, 135], [50, 145]] as const) {
@@ -107,9 +134,11 @@ function drawTackle(b: Paint, fishing: Fishing, now: number): void {
 }
 
 /** The whole pond, without the mini-game meters. `now` is in seconds. */
-export function drawPond(paint: Paint, fishing: Fishing, now: number, night: boolean, reducedMotion: boolean): void {
-  drawScenery(paint, now, night);
+export function drawPond(paint: Paint, fishing: Fishing, now: number, night: boolean, reducedMotion: boolean, place: Water): void {
+  drawScenery(paint, now, night, place);
   drawAnglers(paint, night, anglerPose(now, fishing.phase === 'minigame', reducedMotion));
   drawTackle(paint, fishing, now);
   drawRodHand(paint, night);
+  if (place !== 'lake' || reducedMotion) return;
+  for (let i = 0; i < 22; i++) paint((i * 37 + Math.sin(now * 0.8 + i) * 5 + 90) % 90, (i * 53 + now * (9 + (i % 4) * 3)) % 160, 1, 1, '#ffffff');
 }

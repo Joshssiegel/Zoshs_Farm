@@ -1,0 +1,173 @@
+import type { BirdId } from '../logic/birds';
+import type { Paint } from '../scenes/pixels';
+import { cached, dark, ellipse, flipped, light, makeSprite, silhouette, type Sprite } from './sprite';
+
+/** Birds face right. They are big and round, because they are for riding. */
+export const BIRD_W = 50;
+export const BIRD_H = 40;
+/** Where a rider sits, up from the ground. */
+export const SEAT: Readonly<Record<BirdId, number>> = { duck: 13, robin: 15, chick: 14, goose: 15, owl: 15, flamingo: 20, heron: 20, peacock: 16, swan: 14 };
+
+/** 0 stands, 1 and 2 stride, 3 pecks at the ground. */
+export type BirdPose = 0 | 1 | 2 | 3;
+
+interface Build {
+  body: string;
+  belly: string;
+  wing: string;
+  beak: string;
+  legs: string;
+  /** Leg length. */
+  tall: number;
+  /** Neck length above the body; 0 for a head that sits right on it. */
+  neck: number;
+  head: number;
+  size: [number, number];
+}
+
+const BUILDS: Readonly<Record<BirdId, Build>> = {
+  duck: { body: '#ffd873', belly: '#fff0b8', wing: '#f2b84b', beak: '#f08a3c', legs: '#f08a3c', tall: 3, neck: 1, head: 6, size: [11, 7] },
+  robin: { body: '#a9795c', belly: '#e8674f', wing: '#8a5d45', beak: '#f2b84b', legs: '#7a5a48', tall: 4, neck: 0, head: 6.5, size: [10, 8] },
+  chick: { body: '#f7f9ff', belly: '#ffffff', wing: '#d3def2', beak: '#ffb648', legs: '#ffb648', tall: 3, neck: 0, head: 7, size: [10, 8] },
+  goose: { body: '#f4efe6', belly: '#ffffff', wing: '#cfc4b8', beak: '#f08a3c', legs: '#f08a3c', tall: 4, neck: 6, head: 5, size: [11, 7.5] },
+  owl: { body: '#8a5d42', belly: '#f3dcc0', wing: '#6e4833', beak: '#f2b84b', legs: '#d9a05a', tall: 3, neck: 0, head: 8, size: [10, 8.5] },
+  flamingo: { body: '#ff9db3', belly: '#ffd3dc', wing: '#fff1f3', beak: '#4a3350', legs: '#f0718f', tall: 10, neck: 8, head: 4.5, size: [10, 6.5] },
+  heron: { body: '#a9cbe8', belly: '#eef6ff', wing: '#6f9cc9', beak: '#ffd166', legs: '#5b6f96', tall: 10, neck: 8, head: 4.5, size: [11, 6] },
+  peacock: { body: '#4657b8', belly: '#6f7fe0', wing: '#33408f', beak: '#ffd166', legs: '#ffd166', tall: 5, neck: 6, head: 5, size: [10, 7] },
+  swan: { body: '#e6f6ff', belly: '#ffffff', wing: '#b4f0dc', beak: '#ffa94d', legs: '#6f7fb0', tall: 2, neck: 9, head: 4.5, size: [12, 7.5] },
+};
+
+function drawTail(p: Paint, id: BirdId, x: number, y: number, build: Build): void {
+  const { body, wing } = build;
+  if (id === 'peacock') {
+    // A train of feathers with a star in each eye.
+    for (const [dx, dy, r] of [[-10, 5, 4], [-12, -1, 4], [-11, -8, 4], [-6, -13, 4], [-4, 1, 5], [-4, -6, 5]] as const) {
+      ellipse(p, x + dx + 2, y + dy, r + 1, r + 1, '#2f8f8a');
+      ellipse(p, x + dx + 2, y + dy, r - 1, r - 1, '#57c9a8');
+      p(x + dx + 1, y + dy, 3, 1, '#fff3b8');
+      p(x + dx + 2, y + dy - 1, 1, 3, '#fff3b8');
+    }
+    return;
+  }
+  if (id === 'swan') {
+    for (const [i, color] of ['#7be0c3', '#8fb8ff', '#d7a4ff'].entries()) p(x - 5 + i, y - 6 + i * 3, 7, 3, color);
+    return;
+  }
+  p(x - 3, y - 4, 6, 3, wing);
+  p(x - 4, y - 5, 4, 2, body);
+  if (id === 'robin' || id === 'heron') p(x - 6, y - 3, 6, 2, dark(wing));
+  if (id === 'goose') p(x - 5, y - 6, 4, 2, '#fff');
+}
+
+function drawHead(p: Paint, id: BirdId, x: number, y: number, build: Build): void {
+  const { body, beak, head: r } = build;
+  ellipse(p, x, y, r, r, body);
+  ellipse(p, x - 1, y - r / 2, r / 2, r / 3, light(body, 0.45));
+  const bx = Math.round(x + r - 1);
+  if (id === 'owl') {
+    ellipse(p, x + 1, y + 1, 6, 5, build.belly);
+    p(x - 7, y - 10, 3, 4, build.wing);
+    p(x + 5, y - 10, 3, 4, build.wing);
+    for (const ex of [x - 3, x + 3]) {
+      p(ex - 1, y - 2, 4, 4, '#ffd166');
+      p(ex, y - 1, 2, 3, '#33203f');
+      p(ex, y - 1, 1, 1, '#fff');
+    }
+    p(x + 1, y + 2, 2, 2, beak);
+    return;
+  }
+  if (id === 'robin') ellipse(p, x + 2, y + 3, 4, 3, build.belly);
+  if (id === 'goose') {
+    p(x - 4, y + r + 1, 9, 2, '#d9443f');
+    p(x + 2, y + r + 2, 3, 3, '#ffd166');
+    p(x + 3, y + r + 4, 1, 1, '#8a5a1f');
+  }
+  if (id === 'flamingo') {
+    p(bx, y - 1, 3, 2, '#ffe3ea');
+    p(bx + 2, y, 2, 4, beak);
+  } else if (id === 'heron') {
+    p(bx, y - 1, 8, 2, beak);
+    p(bx, y + 1, 5, 1, dark(beak));
+    p(x - 7, y - 5, 7, 2, '#48659b');
+    p(x - 9, y - 4, 4, 1, '#48659b');
+  } else if (id === 'duck') {
+    p(bx, y, 5, 2, beak);
+    p(bx, y + 2, 4, 1, dark(beak));
+    p(x - 2, y - r - 2, 2, 3, build.wing);
+  } else {
+    p(bx, y, id === 'goose' || id === 'swan' ? 5 : 3, 2, beak);
+    p(bx, y + 2, 2, 1, dark(beak));
+  }
+  if (id === 'swan') p(bx - 1, y - 1, 2, 2, '#33203f');
+  if (id === 'chick') {
+    p(x - 1, y - r - 2, 1, 3, build.wing);
+    p(x + 1, y - r - 1, 1, 2, build.wing);
+  }
+  if (id === 'peacock') for (const dx of [-2, 0, 2]) {
+    p(x + dx, y - r - 3, 1, 3, build.wing);
+    p(x + dx, y - r - 4, 1, 1, '#fff3b8');
+  }
+  // Eye and a rosy cheek.
+  p(x + 1, y - 2, 2, 3, '#33203f');
+  p(x + 1, y - 2, 1, 1, '#fff');
+  if (id !== 'heron' && id !== 'robin') p(x, y + 2, 2, 1, '#f5a09a');
+}
+
+function drawBird(p: Paint, id: BirdId, pose: BirdPose): void {
+  const b = BUILDS[id];
+  const ground = 36;
+  const [rx, ry] = b.size;
+  const bob = pose === 1 || pose === 2 ? -1 : 0;
+  const cx = 18;
+  const cy = Math.round(ground - b.tall - ry + 1) + bob;
+
+  // Legs.
+  const leg = (x: number, lift: number) => {
+    const top = Math.round(cy + ry) - 2;
+    p(x, top, 2, ground - lift - top, b.legs);
+    p(x, ground - 1 - lift, 4, 1, b.legs);
+  };
+  leg(pose === 1 ? 19 : pose === 2 ? 13 : 15, pose === 2 ? 2 : 0);
+  leg(pose === 1 ? 13 : pose === 2 ? 20 : 20, pose === 1 ? 2 : 0);
+
+  drawTail(p, id, cx - rx + 1, cy, b);
+  ellipse(p, cx, cy, rx, ry, b.body);
+  ellipse(p, cx + 2, cy + ry * 0.45, rx * 0.72, ry * 0.5, b.belly);
+
+  // Head, up on its neck or down for a snack.
+  const pecking = pose === 3;
+  const hx = pecking ? cx + rx + 3 : Math.round(cx + rx * 0.62);
+  const hy = pecking ? Math.min(ground - 5, cy + 5) : Math.round(cy - ry - b.neck + (b.neck ? -1 : 2));
+  if (b.neck) {
+    const sx = cx + Math.round(rx * 0.62) - 2;
+    const steps = Math.max(Math.abs(hx - sx), Math.abs(cy - hy));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const bend = pecking ? 0 : Math.sin(t * Math.PI) * 2;
+      p(sx + (hx - 2 - sx) * t + bend, cy - 2 + (hy - cy + 2) * t, 4, 3, b.body);
+      if (id === 'flamingo' && i % 4 < 2) p(sx + (hx - 2 - sx) * t + bend, cy - 2 + (hy - cy + 2) * t, 4, 1, '#fff');
+    }
+  }
+  drawHead(p, id, hx, hy, b);
+
+  // Wing on top, flapping a little when running.
+  const wy = cy - 1 + (pose === 1 ? -2 : 0);
+  ellipse(p, cx - 2, wy, rx * 0.6, ry * 0.5, b.wing);
+  ellipse(p, cx - 3, wy - 1, rx * 0.4, ry * 0.25, light(b.wing, 0.3));
+  p(cx - 2 - Math.round(rx * 0.6), wy, 3, 2, dark(b.wing, 0.2));
+  if (id === 'flamingo') for (const dx of [-5, -1, 3]) p(cx - 2 + dx, wy - 2, 2, 4, '#e5484d');
+  if (id === 'robin') p(cx + 4, cy - 1, 5, 5, b.belly);
+  if (id === 'peacock') for (const [dx, dy] of [[-5, -1], [-1, 1], [2, -1]] as const) p(cx + dx, wy + dy, 1, 1, '#fff3b8');
+  if (id === 'swan') {
+    p(cx - 7, wy + 1, 9, 1, '#8fb8ff');
+    p(cx - 6, wy + 2, 7, 1, '#d7a4ff');
+  }
+  if (id === 'owl') for (const [dx, dy] of [[-2, 3], [2, 3], [0, 5], [4, 5]] as const) p(cx + dx, cy + dy, 1, 1, b.wing);
+}
+
+export const birdSprite = cached((id: BirdId, pose: BirdPose, facing: -1 | 1): Sprite => {
+  if (facing < 0) return flipped(birdSprite(id, pose, 1));
+  return makeSprite(BIRD_W, BIRD_H, (p) => drawBird((x, y, w, h, c) => p(x + 5, y + 2, w, h, c), id, pose), { ax: 23, ay: 39 });
+});
+
+export const birdShadow = cached((id: BirdId): Sprite => silhouette(birdSprite(id, 0, 1), '#9c8466'));

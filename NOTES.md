@@ -1,5 +1,33 @@
 # Notes
 
+## The valley (December 2026)
+
+The fishing game became one activity in a whole world. Where the older notes below disagree with this section, this one is right.
+
+### Decisions
+- One simulation (`src/world/sim.ts`) owns the world and takes commands. It changes the world in place, unlike the pure fishing logic, because it runs every frame with many things moving.
+- Chance that matters (does the bird stay, what drops) is rolled inside the simulation from a seed in the save. The fishing mini-games still use `Math.random` on the device and report the catch.
+- Save version 2. Two tabs can no longer be merged now that things are spent as well as earned, so the newest tab plays and the older one pauses. This replaces the merging in the fishing build.
+- The day/night switch is gone. There is a clock, and sleeping skips to morning or evening.
+- The world never pauses, so it would work with others in it, but anyone in a window or a mini-game is left alone by grumps.
+- Running out of hearts costs nothing but the walk back.
+- Faces: Josh disliked the faces in an early mockup. Characters seen from the front have two eyes and pink cheeks and no mouth. The dock scene still shows everyone from behind.
+- The farmer not chosen at the start waits by the home pond as the fishing buddy. The dock scene always shows both of them, at every water.
+- The world view picks a whole number of device pixels per grid pixel, about 190 grid pixels across on a phone and 290 down on a desktop. The mini-games keep their 90x160 grid.
+- Grid sizes are always even: Phaser centres its camera, and an odd size left a one-pixel gap.
+- Grumps never appear on roads or near the farm, so there is always a peaceful way through.
+
+### Checked
+- Unit tests for the rules, including that everyone and everything can be reached on foot with every size of house, and that all twelve quests can be finished in order.
+- In headless desktop Chrome at phone, sideways-phone and desktop sizes: starting, walking, talking, quests, shops, tools, fishing, befriending a bird, riding, grumps, fainting, building, decorating and sleeping. With the production build: carrying over an old save, loading offline, and a second tab taking over.
+
+### Not checked
+- No real phone or iOS Safari has run it.
+- Nobody has heard the sounds or the new background tune. Both can be turned off in the journal under More.
+- Prices, difficulty and pace are guesses until someone plays for a few hours.
+- `prototype.html` and the app icon are still from the fishing game.
+
+
 ## Decisions
 - `prototype.html` was missing from the folder and was restored from Josh's "Holiday Fishing" artifact.
 - Phaser is pinned to 3.90.x (`~3.90.0`), the latest 3.x; npm's `latest` tag is now Phaser 4.

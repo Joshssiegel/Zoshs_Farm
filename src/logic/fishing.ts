@@ -1,8 +1,7 @@
-import type { SaveData } from '../state/save';
-import { FISH, pickFish, type FishId } from './fish';
+import { FISH, pickFish, type FishId, type Water } from './fish';
 import { MECHANICS, type MechanicId, type Minigame } from './mechanics';
 import type { Mechanic, MechanicEvent } from './mechanics/types';
-import { levelFor, recordCatch } from './progress';
+import { catchResult, levelFor, type Angler } from './progress';
 
 export const CAST_SECONDS = 0.5;
 /** Longest step one `update` will simulate, so a stalled tab does not skip the game. */
@@ -26,8 +25,14 @@ export type FishingEvent =
 
 export interface FishingStep {
   fishing: Fishing;
-  save: SaveData;
+  /** A `landed` event is the catch itself: whoever owns the angler's progress records it. */
   events: FishingEvent[];
+}
+
+/** Where and when the line is in the water, which decides what bites. */
+export interface Conditions {
+  water: Water;
+  night: boolean;
 }
 
 export function createFishing(): Fishing {
@@ -49,42 +54,41 @@ function settle(
   fishId: FishId,
   mechanic: MechanicId,
   state: unknown,
-  save: SaveData,
+  angler: Angler,
   events: FishingEvent[],
 ): FishingStep {
   const outcome = mechanicFor(mechanic).outcome(state);
   if (outcome === 'playing') {
     const minigame = { mechanic, state } as Minigame;
-    return { fishing: { phase: 'minigame', fishId, minigame }, save, events };
+    return { fishing: { phase: 'minigame', fishId, minigame }, events };
   }
   if (outcome === 'escaped') {
-    return { fishing: { phase: 'escaped', fishId }, save, events: [...events, { type: 'escaped', fishId }] };
+    return { fishing: { phase: 'escaped', fishId }, events: [...events, { type: 'escaped', fishId }] };
   }
-  const { save: next, count, levelUp } = recordCatch(save, fishId);
+  const { count, levelUp } = catchResult(angler, fishId);
   return {
     fishing: { phase: 'caught', fishId, count, levelUp },
-    save: next,
     events: [...events, { type: 'landed', fishId, levelUp }],
   };
 }
 
-export function press(fishing: Fishing, save: SaveData, random: () => number): FishingStep {
+export function press(fishing: Fishing, angler: Angler, random: () => number): FishingStep {
   switch (fishing.phase) {
     case 'idle':
     case 'escaped':
-      return { fishing: { phase: 'casting', t: 0 }, save, events: [{ type: 'cast' }] };
+      return { fishing: { phase: 'casting', t: 0 }, events: [{ type: 'cast' }] };
     case 'bite': {
       const { mechanic } = FISH[fishing.fishId];
-      const state = mechanicFor(mechanic).create(levelFor(save.xp), random);
-      return settle(fishing.fishId, mechanic, state, save, []);
+      const state = mechanicFor(mechanic).create(levelFor(angler.xp), random);
+      return settle(fishing.fishId, mechanic, state, angler, []);
     }
     case 'minigame': {
       const { mechanic, state } = fishing.minigame;
       const result = mechanicFor(mechanic).press(state);
-      return settle(fishing.fishId, mechanic, result.state, save, result.events);
+      return settle(fishing.fishId, mechanic, result.state, angler, result.events);
     }
     default:
-      return { fishing, save, events: [] };
+      return { fishing, events: [] };
   }
 }
 
@@ -95,13 +99,14 @@ export function dismiss(fishing: Fishing): Fishing {
 
 export function update(
   fishing: Fishing,
-  save: SaveData,
+  angler: Angler,
   dt: number,
   holding: boolean,
   random: () => number,
+  { water, night }: Conditions,
 ): FishingStep {
   const step = Math.min(dt, MAX_DT);
-  const same = (next: Fishing): FishingStep => ({ fishing: next, save, events: [] });
+  const same = (next: Fishing): FishingStep => ({ fishing: next, events: [] });
   if (fishing.phase === 'casting') {
     const t = fishing.t + step;
     return same(t < CAST_SECONDS ? { phase: 'casting', t } : { phase: 'waiting', t: 0, wait: 1.5 + random() * 3 });
@@ -109,12 +114,12 @@ export function update(
   if (fishing.phase === 'waiting') {
     const t = fishing.t + step;
     if (t <= fishing.wait) return same({ ...fishing, t });
-    const fishId = pickFish(random(), save.settings.night).id;
-    return { fishing: { phase: 'bite', fishId }, save, events: [{ type: 'bite', fishId }] };
+    const fishId = pickFish(random(), night, water).id;
+    return { fishing: { phase: 'bite', fishId }, events: [{ type: 'bite', fishId }] };
   }
   if (fishing.phase === 'minigame') {
     const { mechanic, state } = fishing.minigame;
-    return settle(fishing.fishId, mechanic, mechanicFor(mechanic).update(state, step, holding), save, []);
+    return settle(fishing.fishId, mechanic, mechanicFor(mechanic).update(state, step, holding), angler, []);
   }
   return same(fishing);
 }

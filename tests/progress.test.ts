@@ -1,37 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { levelFor, recordCatch, totalCatches } from '../src/logic/progress';
-import { defaultSave } from '../src/state/save';
+import { catchResult, levelFor, totalCatches } from '../src/logic/progress';
 
 describe('levelFor', () => {
   it('starts at 1 and goes up every 60 XP', () => {
-    expect(levelFor(0)).toBe(1);
-    expect(levelFor(59)).toBe(1);
-    expect(levelFor(60)).toBe(2);
-    expect(levelFor(179)).toBe(3);
-    expect(levelFor(180)).toBe(4);
+    expect([0, 59, 60, 179, 180].map(levelFor)).toEqual([1, 1, 2, 3, 4]);
   });
 });
 
-describe('recordCatch', () => {
-  it('adds the fish XP and counts the catch without changing the old save', () => {
-    const before = defaultSave();
-    const result = recordCatch(before, 'santa');
-    expect(result.save.xp).toBe(20);
-    expect(result.save.caught).toEqual({ santa: 1 });
-    expect(result.count).toBe(1);
-    expect(result.levelUp).toBe(false);
-    expect(before).toEqual(defaultSave());
+describe('catchResult', () => {
+  it('works out the XP and count without changing the angler', () => {
+    const angler = { xp: 0, caught: {} };
+    expect(catchResult(angler, 'santa')).toEqual({ xp: 20, count: 1, levelUp: false });
+    expect(angler).toEqual({ xp: 0, caught: {} });
   });
 
   it('flags a level up when XP crosses 60', () => {
-    const save = { ...defaultSave(), xp: 50, caught: { puff: 5 } };
-    const result = recordCatch(save, 'puff');
-    expect(result).toMatchObject({ count: 6, levelUp: true });
-    expect(result.save.xp).toBe(60);
+    expect(catchResult({ xp: 50, caught: { puff: 5 } }, 'puff')).toEqual({ xp: 60, count: 6, levelUp: true });
   });
 
   it('totals catches across fish', () => {
-    expect(totalCatches({ ...defaultSave(), caught: { puff: 5, deer: 2 } })).toBe(7);
-    expect(totalCatches(defaultSave())).toBe(0);
+    expect(totalCatches({ xp: 0, caught: { puff: 5, deer: 2 } })).toBe(7);
   });
 });

@@ -1,6 +1,23 @@
-# Holiday Fishing
+# Zosh's Farm
 
-A cozy pixel-art fishing game for phones, the first activity of Zosh's Farm. Cast, wait for a bite, win a short mini-game, and fill the collection with three fish. It can be added to the home screen and, once deployed over HTTPS, played offline. There is no server and no account.
+A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little valley, build it up into a farmhouse, help the people of Mistletoe Hollow, cheer up grumps, catch fish, and use the fish to befriend birds big enough to ride. It can be added to the home screen and, once deployed over HTTPS, played offline. There is no server and no account.
+
+## How to play
+
+| | Phone | Keyboard |
+|---|---|---|
+| Walk | Drag anywhere | WASD or arrows |
+| Do the thing in front of you | Tap, or the big button (hold to keep going) | Space or E |
+| Ride your bird | Bird button | R |
+| Journal, map | Buttons at the top | J, M |
+| Decorate, at home | Hammer button | B |
+
+- **People** with a **!** have a quest. **✓** means you can finish it.
+- **Home:** gather wood and stone, then use the workbench by the tent: cabin, cottage, farmhouse. Furniture goes wherever you tap, indoors or in the yard.
+- **Fishing:** face any water. The pond, the river and shore, and the frost lake have different fish, and the odds change at night.
+- **Birds:** walk up to one and offer a fish. Hold to reach out, and let go when it looks at you. Every bird loves one kind of fish, likes a few and dislikes one, which changes the chance it stays. A bird that eats a fish it does not dislike and leaves is 8% more likely to stay next time. Rarer birds are faster to ride.
+- **Grumps** wobble before they pounce, so step aside. If you run out of hearts you wake up at home with everything you had.
+- A day lasts 12 minutes. Sleep in your bed to skip to morning, or nap until evening.
 
 ## Requirements
 
@@ -17,8 +34,6 @@ npm run build       # type-check, then build into dist/
 npm run preview     # serve dist/, usually at http://localhost:4173
 npm run icons       # redraw the icons in public/ from the game's fish sprite
 ```
-
-Controls: tap, click or Space. Hold for the Claus Cod.
 
 ## Test on a phone over wifi
 
@@ -107,34 +122,58 @@ Do this **before** you start collecting fish (see the next section).
 
 Open it once from the new icon while online, then it works without a connection.
 
-**Updates:** push a change and redeploy. The game downloads the new version in the background and switches to it when you next open it, or while it is in the background between rounds. It never reloads in the middle of a round.
+**Updates:** push a change and redeploy. The game downloads the new version in the background and switches to it when you next open it, or while it is in the background. It never reloads in the middle of a mini-game or with a window open.
 
 ## Where the save lives
 
-In the browser's `localStorage`, under the key `zoshsFarm.save` (XP, catches, night and mute settings).
+In the browser's `localStorage`, under the key `zoshsFarm.save`, a moment after anything happens.
 
 - It belongs to one browser on one device. Two phones have two separate saves, and nothing syncs.
 - On iPhone the home screen app and Safari keep **separate** saves.
 - A different address (for example moving from GitHub to Cloudflare) starts a fresh save.
 - Clearing website data deletes it. Safari may also delete it after about a week of Safari use without visiting the game; a home screen app is counted separately ([WebKit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)).
-- Updates keep it.
+- One tab plays at a time. Opening the farm in a second tab pauses the first.
+- A save from the fishing-only game is carried over: XP, collection, and every fish caught goes in the bag. The original is kept under `zoshsFarm.save.v1`.
 
-## Add a fish or a mechanic
+## How it is put together
 
-### A new fish, using an existing mechanic
+| Folder | What is in it |
+|---|---|
+| `src/logic/` | Rules and data as pure functions: fish, birds, items, recipes, quests, people, the mini-games |
+| `src/world/` | The living world: the map, players, grumps and wild birds, and the one function that moves it on (`step` in `sim.ts`) |
+| `src/session/` | The only doorway between the screen and the world |
+| `src/state/` | Saving and loading |
+| `src/art/` | Every sprite, drawn in code |
+| `src/scenes/` | What is on the canvas, input and sound |
+| `src/ui/` | Windows, buttons and the talk box |
+| `src/app.ts` | Ties them together |
 
-1. `src/logic/fish.ts`: add the id to `FishId` and an entry to `FISH` (name, rarity, XP, `mechanic`, `how` text and `odds`). The odds are relative weights, so lower the others to keep each of `day` and `night` adding up to 100. Keep the entries in rarity order.
-2. `src/scenes/fishSprites.ts`: add its colour to `BODY` and its drawing to `SPRITES` (32x22 pixels). The type-check fails until both exist.
-3. Update the expected odds in `tests/fish.test.ts` and the list of fish in `tests/collection.test.ts`. Some tests in `tests/fishing.test.ts` also pick a fish by its random roll (for example, 0.9 by day and 0.7 by night give the Antlerfin), so changing the odds means updating those rolls or expected fish too.
+`logic` and `world` never touch the DOM or Phaser, which is what the tests rely on.
 
-The catch card, collection screen and save pick it up by themselves. Old saves stay valid.
+### Ready for more players
 
-### A new mechanic
+Nothing networked is built, but the world already holds any number of players, and the rules treat them all alike.
 
-1. `src/logic/mechanics/yourname.ts`: export a `Mechanic<YourState>` with `create(level, random)`, `press(state)`, `update(state, dt, holding)` and `outcome(state)` (see `types.ts`). Keep it pure, with no DOM or Phaser.
-2. `src/logic/mechanics/index.ts`: add it to `MechanicStates` and `MECHANICS`.
-3. `src/scenes/minigames/yourname.ts`: export a `MinigameRenderer<YourState>` with `draw(paint, state)` and `tally(state)` (the status line after a press, or `null`). The lower part of the 90x160 grid, around y 126 to 150, is where the others draw.
-4. `src/scenes/minigames/index.ts`: add it to `RENDERERS`.
-5. Give a fish that `mechanic`, and add tests in `tests/`.
+- The screen never changes the world. It sends **commands** (`src/world/commands.ts`), small JSON messages such as `{ type: 'steer', x, y }` or `{ type: 'feedBird', ... }`, and reads the world and its **events** back.
+- `step(world, orders, dt)` runs all the rules, chance included, with no screen or storage. It can run on a phone or in a server.
+- Playing together means writing a second `Session` (see `src/session/session.ts`) that sends commands to a host and takes the world from its replies. Each person has their own bag, birds and quests; the house, yard and trees are shared.
+- Still to decide then: where the host runs, smoothing over network delay, and who may move the clock by sleeping.
 
-Input is limited to presses and whether the player is holding. Sounds come from the events `press` returns: a new kind of event goes in `MechanicEvent` in `types.ts` and needs a tone in `src/scenes/sound.ts`.
+## Adding things
+
+**A fish** (existing mini-game): add it to `FishId` and `FISH` in `src/logic/fish.ts`, with `odds` for each water it lives in (each water adds up to 100 by day and by night, in rarity order), and its colour and drawing to `src/scenes/fishSprites.ts`. Give some bird a taste for it: a test expects every fish to be some bird's favourite.
+
+**A bird:** add it to `BirdId` and `BIRDS` in `src/logic/birds.ts` (rarity, speed, where, when, tastes) and to `BUILDS` and `SEAT` in `src/art/birds.ts`.
+
+**Furniture:** `FURNITURE` in `src/logic/items.ts` and its drawing in `src/art/things.ts`, then a recipe in `src/logic/crafting.ts` or a shop's `stock` in `src/logic/townsfolk.ts`.
+
+**A quest:** `QUESTS` in `src/logic/quests.ts`. **A person:** `NPCS` in `src/logic/townsfolk.ts`, a look in `src/art/people.ts` and a place in `src/world/map.ts`.
+
+**A fishing mini-game:**
+
+1. `src/logic/mechanics/yourname.ts`: export a `Mechanic<YourState>` (see `types.ts`). Keep it pure.
+2. `src/logic/mechanics/index.ts`: add it to `MechanicStates` and `MECHANICS`, and its instructions to `HOW` in `src/logic/fish.ts`.
+3. `src/scenes/minigames/yourname.ts`: export a `MinigameRenderer<YourState>`. The lower part of the 90x160 grid, around y 126 to 150, is where the others draw. Register it in `src/scenes/minigames/index.ts`.
+4. Give a fish that `mechanic`, and add tests.
+
+The type-check points at most of what is missing.

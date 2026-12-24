@@ -1,9 +1,8 @@
-import { isBetweenRounds, type Fishing } from './fishing';
-
 /**
- * Whether the page may reload now to pick up a new version: only between rounds, and only when the
- * player will not see it happen (not touched since it loaded, or in the background).
+ * Whether the page may reload now to pick up a new version: never in the middle of something (a
+ * mini-game, a menu), and only when the player will not see it happen (not touched since it loaded,
+ * or in the background). The world is saved on its way to the background.
  */
-export function canReloadForUpdate(phase: Fishing['phase'], hidden: boolean, touched: boolean): boolean {
-  return isBetweenRounds(phase) && (hidden || !touched);
+export function canReloadForUpdate(busy: boolean, hidden: boolean, touched: boolean): boolean {
+  return !busy && (hidden || !touched);
 }

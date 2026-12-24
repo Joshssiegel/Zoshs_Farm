@@ -1,16 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserStore } from '../src/state/browserStore';
-import { defaultSave, loadSave, writeSave } from '../src/state/save';
+import { defaultSave } from '../src/state/save';
+import { createSaveSlot } from '../src/state/saveSlot';
 
 describe('browserStore', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('survives a localStorage that throws', () => {
+  it('leaves the game playable when localStorage throws', () => {
     const fail = () => {
       throw new Error('SecurityError');
     };
     vi.stubGlobal('localStorage', { getItem: fail, setItem: fail });
-    expect(loadSave(browserStore)).toEqual(defaultSave());
-    expect(writeSave(browserStore, defaultSave())).toBe(false);
+    const slot = createSaveSlot(browserStore, 'a');
+    expect(slot.claim()).toEqual(defaultSave());
+    expect(slot.owned()).toBe(true);
+    expect(slot.write(defaultSave())).toBe(false);
   });
 });

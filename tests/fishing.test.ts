@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { createFishing, dismiss, press, update } from '../src/logic/fishing';
-import { defaultSave } from '../src/state/save';
-import { session } from './drive';
+import { novice, session } from './drive';
 
 describe('casting', () => {
   it('starts idle and casts on a press', () => {
     expect(createFishing()).toEqual({ phase: 'idle' });
-    const step = press(createFishing(), defaultSave(), () => 0);
+    const step = press(createFishing(), novice(), () => 0);
     expect(step.fishing.phase).toBe('casting');
     expect(step.events).toEqual([{ type: 'cast' }]);
   });
@@ -45,11 +44,17 @@ describe('waiting for a bite', () => {
   });
 
   it('uses the night odds when night is on', () => {
-    const save = { ...defaultSave(), settings: { night: true, muted: false } };
-    const s = session(() => 0.7, save);
+    const s = session(() => 0.7, novice(), true);
     s.press();
     s.wait(6);
     expect(s.fishing).toMatchObject({ phase: 'bite', fishId: 'deer' });
+  });
+
+  it('bites with the fish of the water it is in', () => {
+    const s = session(() => 0, novice(), false, 'lake');
+    s.press();
+    s.wait(6);
+    expect(s.fishing).toMatchObject({ phase: 'bite', fishId: 'smelt' });
   });
 
   it('ignores presses while casting and waiting, and has no bite timeout', () => {
@@ -64,8 +69,8 @@ describe('waiting for a bite', () => {
   });
 });
 
-function bite(roll: number, save = defaultSave()) {
-  const s = session(() => roll, save);
+function bite(roll: number, angler = novice()) {
+  const s = session(() => roll, angler);
   s.press();
   s.wait(6);
   s.events.length = 0;
@@ -86,7 +91,7 @@ describe('mini-game flow', () => {
     s.press();
     s.press();
     expect(s.fishing).toEqual({ phase: 'caught', fishId: 'puff', count: 1, levelUp: false });
-    expect(s.save).toMatchObject({ xp: 10, caught: { puff: 1 } });
+    expect(s.angler).toMatchObject({ xp: 10, caught: { puff: 1 } });
     expect(s.events).toEqual([
       { type: 'hit', hits: 1 },
       { type: 'hit', hits: 2 },
@@ -95,7 +100,7 @@ describe('mini-game flow', () => {
     ]);
   });
 
-  it('loses the puffer after three misses and leaves the save alone', () => {
+  it('loses the puffer after three misses and leaves progress alone', () => {
     const s = bite(0);
     s.press();
     s.wait(0.6);
@@ -104,7 +109,7 @@ describe('mini-game flow', () => {
     s.press();
     expect(s.fishing).toEqual({ phase: 'escaped', fishId: 'puff' });
     expect(s.events.at(-1)).toEqual({ type: 'escaped', fishId: 'puff' });
-    expect(s.save).toEqual(defaultSave());
+    expect(s.angler).toEqual(novice());
   });
 
   it('casts again on a press after an escape', () => {
@@ -135,7 +140,7 @@ describe('mini-game flow', () => {
 
 describe('full flow for the other fish', () => {
   it('lands the cod by holding to track the zone, levelling up at 60 XP', () => {
-    const s = bite(0.6, { ...defaultSave(), xp: 50 });
+    const s = bite(0.6, { ...novice(), xp: 50 });
     s.press();
     for (let i = 0; i < 1800 && s.fishing.phase === 'minigame'; i++) {
       const { minigame } = s.fishing;
@@ -144,7 +149,7 @@ describe('full flow for the other fish', () => {
       s.wait(1 / 60, pos + vel * 0.2 < center);
     }
     expect(s.fishing).toEqual({ phase: 'caught', fishId: 'santa', count: 1, levelUp: true });
-    expect(s.save).toMatchObject({ xp: 70, caught: { santa: 1 } });
+    expect(s.angler).toMatchObject({ xp: 70, caught: { santa: 1 } });
     expect(s.events).toEqual([{ type: 'landed', fishId: 'santa', levelUp: true }]);
   });
 
@@ -165,7 +170,7 @@ describe('full flow for the other fish', () => {
     }
     s.wait(2);
     expect(s.fishing).toEqual({ phase: 'caught', fishId: 'deer', count: 1, levelUp: false });
-    expect(s.save.xp).toBe(50);
+    expect(s.angler.xp).toBe(50);
   });
 
   it('loses the Antlerfin with no taps', () => {
@@ -176,7 +181,7 @@ describe('full flow for the other fish', () => {
   });
 
   it('makes the mini-game easier at a higher level', () => {
-    const s = bite(0, { ...defaultSave(), xp: 120 });
+    const s = bite(0, { ...novice(), xp: 120 });
     s.press();
     expect(s.fishing).toMatchObject({ minigame: { state: { zone: expect.closeTo(0.29, 9) } } });
   });
@@ -186,7 +191,7 @@ describe('a stalled frame', () => {
   it('advances at most 0.05 s', () => {
     const s = session();
     s.press();
-    s.apply(update(s.fishing, s.save, 10, false, () => 0));
+    s.apply(update(s.fishing, s.angler, 10, false, () => 0, { water: 'pond', night: false }));
     expect(s.fishing).toEqual({ phase: 'casting', t: 0.05 });
   });
 });

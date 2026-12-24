@@ -5,7 +5,7 @@ import type { Fishing } from '../logic/fishing';
 export function phaseMessage(fishing: Fishing): string {
   switch (fishing.phase) {
     case 'idle':
-      return 'Tap the pond to cast';
+      return 'Tap the water to cast.';
     case 'casting':
     case 'waiting':
       return 'Waiting for a bite...';

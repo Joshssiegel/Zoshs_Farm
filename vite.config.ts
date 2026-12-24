@@ -14,11 +14,11 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: false,
       manifest: {
-        name: 'Holiday Fishing',
-        short_name: 'Fishing',
-        description: 'A cozy pixel fishing game.',
+        name: "Zosh's Farm",
+        short_name: "Zosh's Farm",
+        description: 'A cozy pixel valley: fish, befriend birds and build a home.',
         display: 'standalone',
-        orientation: 'portrait',
+        orientation: 'any',
         theme_color: BACKGROUND,
         background_color: BACKGROUND,
         // Relative to the manifest, so any subpath works.

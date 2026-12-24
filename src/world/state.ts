@@ -1,0 +1,181 @@
+import type { BirdId } from '../logic/birds';
+import type { FishId } from '../logic/fish';
+import type { Bag, FurnitureId, ItemId } from '../logic/items';
+import { levelFor } from '../logic/progress';
+import type { FoeId, QuestId, QuestLog } from '../logic/quests';
+import type { NpcId } from '../logic/townsfolk';
+import { HOUSE_DOOR, TILE, type MapId } from './map';
+
+/**
+ * The whole living world as plain JSON. Whoever runs the simulation owns it and is the only one to
+ * change it, through `sim.ts`. Everything else, the screen included, only reads it. Any number of
+ * players can be in it.
+ */
+
+export type PlayerId = string;
+export type Dir = 'down' | 'up' | 'left' | 'right';
+export type LookId = 'berry' | 'pine';
+
+export interface Player {
+  id: PlayerId;
+  name: string;
+  look: LookId;
+  map: MapId;
+  /** Feet, in pixels. */
+  x: number;
+  y: number;
+  dir: Dir;
+  /** Where the player is steering, each from -1 to 1. */
+  steer: { x: number; y: number };
+  moving: boolean;
+  /** In a menu or a mini-game: stands still, and grumps leave them be. */
+  busy: boolean;
+  hearts: number;
+  coins: number;
+  xp: number;
+  caught: Partial<Record<FishId, number>>;
+  bag: Bag;
+  /** Tool level, from 0. */
+  tools: number;
+  /** Birds befriended, and how many of each. */
+  birds: Partial<Record<BirdId, number>>;
+  /** Fish each kind of bird has eaten without staying. Reset when one does. */
+  meals: Partial<Record<BirdId, number>>;
+  /** Fish whose welcome is known, for each kind of bird. */
+  tastes: Partial<Record<BirdId, FishId[]>>;
+  companion: BirdId | null;
+  riding: boolean;
+  quests: QuestLog;
+  shooed: Partial<Record<FoeId, number>>;
+  /** Visits to each neighbour, which picks their next line. */
+  chats: Partial<Record<NpcId, number>>;
+  /** Seconds left of a swing, of being safe after a knock, and of a knockback. */
+  swing: number;
+  safe: number;
+  push: { x: number; y: number; t: number };
+}
+
+export interface Foe {
+  id: number;
+  kind: FoeId;
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  hp: number;
+  mode: 'wander' | 'chase' | 'windup' | 'lunge' | 'rest';
+  /** Seconds left in this mode. */
+  t: number;
+  vx: number;
+  vy: number;
+  hurt: number;
+}
+
+export interface WildBird {
+  id: number;
+  kind: BirdId;
+  x: number;
+  y: number;
+  /** Where it is hopping to. */
+  toX: number;
+  toY: number;
+  facing: -1 | 1;
+  /** Seconds until it hops again. */
+  rest: number;
+  /** Seconds until it flies off by itself. */
+  stay: number;
+  /** The player it is meeting. */
+  meeting: PlayerId | null;
+}
+
+export interface Placed {
+  item: FurnitureId;
+  map: MapId;
+  x: number;
+  y: number;
+}
+
+export interface World {
+  /** Game minutes; see `logic/clock.ts`. */
+  clock: number;
+  seed: number;
+  nextId: number;
+  players: Record<PlayerId, Player>;
+  /** The house and yard belong to the farm, so everyone who lives there shares them. */
+  home: { tier: number; placed: Placed[] };
+  /** Only nodes that have been touched: hits taken so far, or when a cleared one grows back. */
+  nodes: Record<string, { hits: number; back: number }>;
+  foes: Foe[];
+  wild: WildBird[];
+  /** When the Big Grump may sulk again. */
+  grumpBack: number;
+  /** The Lantern Festival has been held, so the town is lit up for good. */
+  festival: boolean;
+}
+
+export type WorldEvent = { player: PlayerId } & (
+  | { type: 'gain'; item: ItemId; count: number }
+  | { type: 'coins'; amount: number }
+  | { type: 'swing' }
+  | { type: 'tap'; node: string }
+  | { type: 'felled'; node: string }
+  | { type: 'bop'; foe: number; x: number; y: number }
+  | { type: 'cheered'; kind: FoeId; x: number; y: number }
+  | { type: 'hurt' }
+  | { type: 'fainted' }
+  | { type: 'healed'; hearts: number }
+  | { type: 'levelUp'; level: number }
+  | { type: 'open'; target: Target }
+  | { type: 'moved'; map: MapId }
+  | { type: 'built'; tier: number }
+  | { type: 'crafted'; item: ItemId }
+  | { type: 'toolsUp'; level: number }
+  | { type: 'placed' }
+  | { type: 'riding'; on: boolean }
+  | { type: 'questStarted'; quest: QuestId }
+  | { type: 'questDone'; quest: QuestId }
+  | { type: 'slept' }
+  | { type: 'landed'; fish: FishId; count: number }
+  | { type: 'befriended'; bird: BirdId; first: boolean }
+  | { type: 'birdLeft'; bird: BirdId }
+  | { type: 'changed' }
+  | { type: 'denied'; reason: string }
+);
+
+/** What the action button would do. */
+export type Target =
+  | { type: 'foe'; id: number }
+  | { type: 'npc'; id: NpcId }
+  | { type: 'bird'; id: number; kind: BirdId }
+  | { type: 'node'; id: string }
+  | { type: 'water' }
+  | { type: 'enter' }
+  | { type: 'leave' }
+  | { type: 'bed' }
+  | { type: 'bench' }
+  | { type: 'stove' }
+  | { type: 'sign'; text: string };
+
+export function maxHearts(player: Player): number {
+  return Math.min(10, 5 + Math.floor((levelFor(player.xp) - 1) / 4));
+}
+
+export const center = (tile: number) => tile * TILE + TILE / 2;
+
+/** In front of the house, or the tent. */
+export const DOORSTEP = { x: center(HOUSE_DOOR.x), y: center(HOUSE_DOOR.y) + 4 };
+
+export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
+  return {
+    id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false,
+    hearts: 5, coins: 20, xp: 0, caught: {}, bag: {}, tools: 0, birds: {}, meals: {}, tastes: {}, companion: null,
+    riding: false, quests: {}, shooed: {}, chats: {}, swing: 0, safe: 0, push: { x: 0, y: 0, t: 0 },
+  };
+}
+
+export function createWorld(seed: number): World {
+  return {
+    clock: 8 * 60, seed: seed >>> 0, nextId: 1, players: {}, home: { tier: 0, placed: [] }, nodes: {}, foes: [], wild: [],
+    grumpBack: 0, festival: false,
+  };
+}
