@@ -26,3 +26,34 @@
 - Their idle animation is breathing, an occasional lean towards each other and a scarf flutter, on timings that do not line up. Only the breathing runs during a mini-game, and nothing moves with reduced motion (the pond's waves and bobber still do).
 - At night they are tinted towards navy, with a warm edge on the lantern side.
 - The rod now swings back to the right of the anglers when casting, so it no longer crosses a hat.
+- PWA: `vite-plugin-pwa` 2.0 (supports Vite 8, no forced peer dependencies) generates the service worker and manifest. Registration is our own `src/pwa.ts`, because the plugin's helper never reloaded a page that was on its first visit.
+- A new version is applied only between rounds (idle or escaped), and only if the page has not been touched since loading or is in the background; otherwise on the next open.
+- Icons are the Claus Cod sprite on a dusk pond, drawn by `scripts/icons.mjs` and committed in `public/`. They are not redrawn during the build.
+
+
+## Summary (end of the fishing build, milestones 1 to 8)
+
+### What works
+- The whole loop for all three fish: cast, bite, mini-game, catch card, collection, XP and levels, day and night, mute, and the save.
+- Touch, mouse and Space.
+- Installable PWA: manifest, icons, offline play, updates that keep the save and never interrupt a round.
+- `npm test`, `npm run typecheck` and `npm run build` pass.
+- Checked in headless desktop Chrome against the production build, at a domain root and in a subfolder: offline reload and a catch, manifest and icon sizes, a second build reaching a returning visitor, no console errors and no external requests.
+
+### Not verified
+- No real phone has run it: touch feel, one-thumb comfort, safe areas and notches, and performance or battery are all untested.
+- Nothing has been tried in iOS Safari or on a real Android phone, including Add to Home Screen, the installed icon, the status bar, offline and updates there.
+- Nobody has heard the sound. Tests only show tones are requested.
+- Difficulty and fun have not been judged by a person. The tuning is the prototype's, and the automated play is not evidence of how hard it is.
+- Nothing is deployed. The README's deploy steps and workflow follow the current docs but have not been run.
+
+### Known limits
+- Saves are per browser and device; iPhone Safari and the home screen app are separate.
+- A game left open and visible after being touched only updates once it goes to the background or is reopened.
+- The JavaScript bundle is about 1.2 MB (330 kB compressed), nearly all Phaser, and the build warns about it.
+- `npm audit` reports 4 moderate issues in build tools pulled in by `vite-plugin-pwa` (`glob`, `minimatch`). They are not part of the game.
+
+### Try first
+1. `npm run dev -- --host` and play all three fish on your phone. Judge difficulty, text size and sound (check the iPhone's silent switch).
+2. Deploy (see the README), add it to the home screen, then try it in aeroplane mode.
+3. Catch something, deploy a small change, reopen the app and check the save is still there.
