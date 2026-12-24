@@ -68,14 +68,14 @@ function settle(
   };
 }
 
-export function press(fishing: Fishing, save: SaveData): FishingStep {
+export function press(fishing: Fishing, save: SaveData, random: () => number): FishingStep {
   switch (fishing.phase) {
     case 'idle':
     case 'escaped':
       return { fishing: { phase: 'casting', t: 0 }, save, events: [{ type: 'cast' }] };
     case 'bite': {
       const { mechanic } = FISH[fishing.fishId];
-      const state = mechanicFor(mechanic).create(levelFor(save.xp));
+      const state = mechanicFor(mechanic).create(levelFor(save.xp), random);
       return settle(fishing.fishId, mechanic, state, save, []);
     }
     case 'minigame': {

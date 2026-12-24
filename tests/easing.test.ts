@@ -1,15 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MECHANICS } from '../src/logic/mechanics';
 
-describe('level eases difficulty', () => {
+describe('level eases the timing game', () => {
   it.each([
-    [1, 0.26, 0.7],
-    [2, 0.275, 0.67],
-    [6, 0.335, 0.55],
-    [20, 0.335, 0.55],
-  ])('at level %i the zone is %f wide and the bar zone moves at %f', (level, zone, speed) => {
-    expect(MECHANICS.timing.create(level).zone).toBeCloseTo(zone, 9);
-    expect(MECHANICS.bar.create(level).zone).toBeCloseTo(zone, 9);
-    expect(MECHANICS.bar.create(level).speed).toBeCloseTo(speed, 9);
+    [1, 0.26],
+    [2, 0.275],
+    [6, 0.335],
+    [20, 0.335],
+  ])('at level %i the zone is %f wide', (level, zone) => {
+    expect(MECHANICS.timing.create(level, () => 0).zone).toBeCloseTo(zone, 9);
   });
 });

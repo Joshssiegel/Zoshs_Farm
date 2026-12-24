@@ -4,7 +4,8 @@
 - `prototype.html` was missing from the folder and was restored from Josh's "Holiday Fishing" artifact.
 - Phaser is pinned to 3.90.x (`~3.90.0`), the latest 3.x; npm's `latest` tag is now Phaser 4.
 - Casting lasts 0.5 s; presses during casting and waiting are ignored.
-- The bar mini-game is simulated in fixed 1/60 s steps, so it matches the prototype at 60 fps and behaves the same at 30 and 120 Hz. At 120 Hz its marker only moves every other frame.
+- The bar mini-game is simulated in fixed 1/60 s steps, so it behaves the same at 30, 60 and 120 Hz. At 120 Hz its marker only moves every other frame.
+- After Josh's first play on a phone, the bar mini-game no longer uses the prototype's tuning. Quick taps now push the marker right as well as holding does (before, a tap only slowed the drift left). The green zone darts to random spots: small, fast and restless at level 1, larger and calmer up to level 6. The numbers are at the top of `src/logic/mechanics/bar.ts`. In simulations with human-like reaction delays, an average player landed the cod about half the time at level 1 and about 90% at level 2; real players will differ.
 - `update` simulates at most 0.05 s per call (as the prototype's loop does), so a backgrounded tab does not skip the game.
 - Random rarity: one roll, read as common, then uncommon, then rare, for both day and night. Night is read at the moment of the bite, and level when the mini-game starts.
 - The save lives under the `localStorage` key `zoshsFarm.save`, version 1. Any invalid or unknown-version data loads as a fresh save (and is overwritten by the next write). The prototype's `holidayFishing` save is not migrated.

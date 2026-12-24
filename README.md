@@ -131,7 +131,7 @@ The catch card, collection screen and save pick it up by themselves. Old saves s
 
 ### A new mechanic
 
-1. `src/logic/mechanics/yourname.ts`: export a `Mechanic<YourState>` with `create(level)`, `press(state)`, `update(state, dt, holding)` and `outcome(state)` (see `types.ts`). Keep it pure, with no DOM or Phaser.
+1. `src/logic/mechanics/yourname.ts`: export a `Mechanic<YourState>` with `create(level, random)`, `press(state)`, `update(state, dt, holding)` and `outcome(state)` (see `types.ts`). Keep it pure, with no DOM or Phaser.
 2. `src/logic/mechanics/index.ts`: add it to `MechanicStates` and `MECHANICS`.
 3. `src/scenes/minigames/yourname.ts`: export a `MinigameRenderer<YourState>` with `draw(paint, state)` and `tally(state)` (the status line after a press, or `null`). The lower part of the 90x160 grid, around y 126 to 150, is where the others draw.
 4. `src/scenes/minigames/index.ts`: add it to `RENDERERS`.

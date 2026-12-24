@@ -6,7 +6,7 @@ import { session } from './drive';
 describe('casting', () => {
   it('starts idle and casts on a press', () => {
     expect(createFishing()).toEqual({ phase: 'idle' });
-    const step = press(createFishing(), defaultSave());
+    const step = press(createFishing(), defaultSave(), () => 0);
     expect(step.fishing.phase).toBe('casting');
     expect(step.events).toEqual([{ type: 'cast' }]);
   });

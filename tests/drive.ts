@@ -13,7 +13,7 @@ export function session(random: () => number = () => 0, save: SaveData = default
       s.events.push(...step.events);
     },
     press() {
-      s.apply(press(s.fishing, s.save));
+      s.apply(press(s.fishing, s.save, random));
     },
     /** Advances `seconds` of game time in frames of 1/hz. */
     wait(seconds: number, holding = false, hz = 60) {

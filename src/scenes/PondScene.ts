@@ -57,7 +57,7 @@ export class PondScene extends Phaser.Scene {
     const collection = createCollection(this.hud.fishButton, () => this.save);
     this.card = createCard(() => this.apply((save) => ({ fishing: dismiss(this.fishing), save, events: [] })));
     this.tones = createSound(() => this.save.settings.muted);
-    this.pointer = bindInput(element('game'), () => this.apply((save) => press(this.fishing, save)));
+    this.pointer = bindInput(element('game'), () => this.apply((save) => press(this.fishing, save, Math.random)));
 
     this.hud.show(this.save);
     this.hud.say(phaseMessage(this.fishing));

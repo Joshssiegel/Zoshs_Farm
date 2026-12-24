@@ -9,6 +9,6 @@ export const barRenderer: MinigameRenderer<BarState> = {
     b(8, 126, 74, 5, '#fbe8c6');
     b(9, 127, Math.round(Math.max(0, Math.min(1, s.prog)) * 72), 3, '#ffd166');
   },
-  // Holding is the whole game, so presses add nothing to the instructions.
+  // The meters show it all, so keep the instructions up.
   tally: () => null,
 };

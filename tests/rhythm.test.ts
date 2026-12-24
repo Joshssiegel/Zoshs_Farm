@@ -14,32 +14,32 @@ function until(s: RhythmState, time: number, hz = 60) {
 const BELLS = [1.6, 2.3, 3.0, 3.7, 4.4, 5.1, 5.8, 6.5];
 
 function playBells(times: number[], hz = 60) {
-  let s = rhythm.create(1);
+  let s = rhythm.create(1, () => 0);
   for (const time of times) s = rhythm.press(until(s, time, hz)).state;
   return s;
 }
 
 describe('rhythm mechanic', () => {
   it('lays out eight bells, 0.7 s apart from 1.6 s', () => {
-    const times = rhythm.create(1).notes.map((n) => n.at);
+    const times = rhythm.create(1, () => 0).notes.map((n) => n.at);
     expect(times).toHaveLength(8);
     times.forEach((at, i) => expect(at).toBeCloseTo(BELLS[i]!, 9));
   });
 
   it.each([1.45, 1.75])('rings a bell tapped within 0.2 s (at %f)', (time) => {
-    const step = rhythm.press(until(rhythm.create(1), time));
+    const step = rhythm.press(until(rhythm.create(1, () => 0), time));
     expect(step.state.hits).toBe(1);
     expect(step.events).toEqual([{ type: 'bell', hits: 1 }]);
   });
 
   it.each([1.35, 1.85])('counts a tap off the beat as a miss (at %f)', (time) => {
-    const step = rhythm.press(until(rhythm.create(1), time));
+    const step = rhythm.press(until(rhythm.create(1, () => 0), time));
     expect(step.state.hits).toBe(0);
     expect(step.events).toEqual([{ type: 'miss' }]);
   });
 
   it('rings each bell only once', () => {
-    const once = rhythm.press(until(rhythm.create(1), 1.6)).state;
+    const once = rhythm.press(until(rhythm.create(1, () => 0), 1.6)).state;
     expect(rhythm.press(once).events).toEqual([{ type: 'miss' }]);
   });
 

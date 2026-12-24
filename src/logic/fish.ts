@@ -22,7 +22,7 @@ export const FISH: Readonly<Record<FishId, FishDef>> = {
   },
   santa: {
     id: 'santa', name: 'Jolly Claus Cod', rarity: 'Uncommon', xp: 20, mechanic: 'bar',
-    how: 'Hold to push right, let go to drift left. Stay in the green.',
+    how: 'Tap or hold to go right. It drifts left. Stay in the green.',
     odds: { day: 30, night: 30 },
   },
   deer: {
