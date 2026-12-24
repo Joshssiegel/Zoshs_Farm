@@ -1,12 +1,11 @@
 import { CAST_SECONDS, type Fishing } from '../logic/fishing';
-import { anglerPose, drawAnglers, drawRodHand } from './anglers';
+import { anglerPose, drawAnglers, drawRodHand, ROD_BASE } from './anglers';
 import { line, type Paint } from './pixels';
 
 export const GRID_WIDTH = 90;
 export const GRID_HEIGHT = 160;
 
-/** The bottom-left pixel of the rod, its resting tip, and where the bobber floats. */
-const ROD_BASE = { x: 36, y: 116 };
+/** The rod's resting tip, and where the bobber floats. */
 const ROD_TIP = { x: 57, y: 95 };
 const BOBBER_Y = 113;
 

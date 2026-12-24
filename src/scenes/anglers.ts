@@ -141,7 +141,8 @@ const HER_AT = { x: 3, head: 96, body: 109 };
 const HIM_AT = { x: 21, head: 96, body: 109 };
 /** The gloved fingers that close over the rod, and the grip below them. */
 const ROD_HAND: Sprite = ['.GGg', 'GGGg', 'gGg.', '.g..'];
-const ROD_HAND_AT = { x: 36, y: 116 };
+/** The bottom-left pixel of the rod: the hand goes here, and the rod pivots on it. */
+export const ROD_BASE = { x: 36, y: 116 };
 
 const NIGHT = '#1d2150';
 const LANTERN = '#ffb648';
@@ -245,9 +246,9 @@ export function drawAnglers(b: Paint, night: boolean, pose: AnglerPose): void {
   if (night) drawLantern(b);
 }
 
-/** Drawn after the rod, so the glove wraps round it. The rod pivots here, so they stay joined. */
+/** Drawn after the rod, so the glove wraps round it. */
 export function drawRodHand(b: Paint, night: boolean): void {
-  b(ROD_HAND_AT.x - 2, ROD_HAND_AT.y + 3, 2, 2, '#c9a06a');
-  b(ROD_HAND_AT.x - 1, ROD_HAND_AT.y + 2, 2, 2, '#c9a06a');
-  drawSprite(b, ROD_HAND, HIM, ROD_HAND_AT.x - 1, ROD_HAND_AT.y - 1, night, 0.4);
+  b(ROD_BASE.x - 2, ROD_BASE.y + 3, 2, 2, '#c9a06a');
+  b(ROD_BASE.x - 1, ROD_BASE.y + 2, 2, 2, '#c9a06a');
+  drawSprite(b, ROD_HAND, HIM, ROD_BASE.x - 1, ROD_BASE.y - 1, night, 0.4);
 }

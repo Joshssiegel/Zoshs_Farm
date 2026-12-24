@@ -1,6 +1,6 @@
 import type { SaveData } from '../state/save';
 import { FISH, type FishId, type Rarity } from './fish';
-import type { Fishing } from './fishing';
+import { isBetweenRounds, type Fishing } from './fishing';
 
 export interface CollectionEntry {
   id: FishId;
@@ -29,5 +29,5 @@ export function collectionFor(save: SaveData): Collection {
 
 /** Only between rounds, so opening it can never cost a catch. */
 export function canOpenCollection(phase: Fishing['phase']): boolean {
-  return phase === 'idle' || phase === 'escaped';
+  return isBetweenRounds(phase);
 }

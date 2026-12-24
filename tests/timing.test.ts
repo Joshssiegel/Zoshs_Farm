@@ -5,7 +5,7 @@ const timing = MECHANICS.timing;
 
 describe('timing mechanic', () => {
   it('starts with the marker in the middle and a .26 zone', () => {
-    expect(timing.create(1)).toMatchObject({ pos: 0.5, zone: 0.26, hits: 0, misses: 0 });
+    expect(timing.create(1)).toMatchObject({ pos: 0.5, center: 0.5, zone: 0.26, hits: 0, misses: 0 });
     expect(timing.outcome(timing.create(1))).toBe('playing');
   });
 

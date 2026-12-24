@@ -17,6 +17,8 @@ export function keepUpdated(canReload: (hidden: boolean, touched: boolean) => bo
   let stale = false;
   let touched = false;
 
+  let watched: ServiceWorker | null = null;
+
   const apply = () => {
     if (!canReload(document.hidden, touched)) return;
     if (stale) {
@@ -43,16 +45,22 @@ export function keepUpdated(canReload: (hidden: boolean, touched: boolean) => bo
     if (!document.hidden) registration?.update().catch(() => {});
   });
 
+  /** Applies a downloading version once it is ready. Safe to call twice for the same worker. */
+  const watch = (worker: ServiceWorker | null) => {
+    if (!worker || worker === watched) return;
+    watched = worker;
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed') apply();
+    });
+  };
+
   workers
     .register('./sw.js')
     .then((found) => {
       registration = found;
-      found.addEventListener('updatefound', () => {
-        const worker = found.installing;
-        worker?.addEventListener('statechange', () => {
-          if (worker.state === 'installed') apply();
-        });
-      });
+      found.addEventListener('updatefound', () => watch(found.installing));
+      // An install may have started before we were listening.
+      watch(found.installing);
       apply();
     })
     .catch(() => {

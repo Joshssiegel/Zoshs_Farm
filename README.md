@@ -125,7 +125,7 @@ In the browser's `localStorage`, under the key `zoshsFarm.save` (XP, catches, ni
 
 1. `src/logic/fish.ts`: add the id to `FishId` and an entry to `FISH` (name, rarity, XP, `mechanic`, `how` text and `odds`). The odds are relative weights, so lower the others to keep each of `day` and `night` adding up to 100. Keep the entries in rarity order.
 2. `src/scenes/fishSprites.ts`: add its colour to `BODY` and its drawing to `SPRITES` (32x22 pixels). The type-check fails until both exist.
-3. Update the expected odds in `tests/fish.test.ts` and the list of fish in `tests/collection.test.ts`.
+3. Update the expected odds in `tests/fish.test.ts` and the list of fish in `tests/collection.test.ts`. Some tests in `tests/fishing.test.ts` also pick a fish by its random roll (for example, 0.9 by day and 0.7 by night give the Antlerfin), so changing the odds means updating those rolls or expected fish too.
 
 The catch card, collection screen and save pick it up by themselves. Old saves stay valid.
 

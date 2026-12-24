@@ -34,6 +34,11 @@ export function createFishing(): Fishing {
   return { phase: 'idle' };
 }
 
+/** No round under way: nothing is lost by interrupting now. */
+export function isBetweenRounds(phase: Fishing['phase']): boolean {
+  return phase === 'idle' || phase === 'escaped';
+}
+
 /** The registry entry for a mechanic, with its state type erased: the machine never looks inside. */
 function mechanicFor(id: MechanicId): Mechanic<unknown> {
   return MECHANICS[id] as Mechanic<unknown>;

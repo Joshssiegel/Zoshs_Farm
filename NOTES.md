@@ -8,11 +8,12 @@
 - `update` simulates at most 0.05 s per call (as the prototype's loop does), so a backgrounded tab does not skip the game.
 - Random rarity: one roll, read as common, then uncommon, then rare, for both day and night. Night is read at the moment of the bite, and level when the mini-game starts.
 - The save lives under the `localStorage` key `zoshsFarm.save`, version 1. Any invalid or unknown-version data loads as a fresh save (and is overwritten by the next write). The prototype's `holidayFishing` save is not migrated.
+- Open tabs share the save (`src/state/saveSlot.ts`). A tab takes in the other's writes on the `storage` event and reads storage again just before any change. XP and catch counts take the higher value, and settings follow the stored ones unless this tab's last write failed. Missing, cleared, corrupt or unreadable storage never replaces progress already in memory, so clearing website data does not reset a game that is still open.
 - The fishing state does not own the save: it takes the save in and returns it, so later activities can share it.
 - The pond is drawn with `fillRect` into a 90x160 canvas texture, as the prototype does. CSS scales the canvas; the DOM HUD and messages fill the same box, so they stay aligned. Phaser's own input, audio and scale manager are not used.
 - The stage is the largest 9:16 box in the safe area with a whole number of device pixels per grid pixel, so there can be a thin border around it.
 - Taps anywhere on the screen count, including the border around the pond, for one-thumb play.
-- Overlay text scales with the stage (11px to 17px) and sits a little lower than in the prototype, so a two-line message does not cover the meters on a 360x640 phone.
+- Overlay text scales with the stage (11px to 17px). The message box sits at the very bottom with a thinner border and padding than the other boxes, so a two-line message stays below the meters (grid row 147). The bite message can run to three lines and reach higher, but no meters are on screen then. A new mini-game instruction longer than two lines would cover them.
 - Each mechanic has one renderer in `src/scenes/minigames/`, registered by `MechanicId`. Fish sprites are in `src/scenes/fishSprites.ts`, with an optional silhouette colour for the collection screen.
 - The timing zone's centre is now part of its state, and the hit, miss and bell targets are exported constants, so the screen does not repeat them.
 - Only the card's button closes it (not a tap on the pond, not Space unless the button has focus). It ignores the button for 0.4 s, including a tap that starts in that time, so the last tap of a mini-game cannot dismiss it. A first catch is marked "New fish!".
@@ -21,7 +22,7 @@
 - The HUD buttons are drawn pixel icons with aria-labels, to fit one row at 360px. The day/night icon shows what a press switches to; the speaker shows the current state.
 - A button clicked or tapped gives up focus, so Space goes back to the game. A button focused with Tab keeps Space for itself.
 - Tones are skipped while muted. Audio is unlocked on the first gesture; on an iPhone the ring/silent switch may still silence it.
-- On very narrow stages (landscape phones) the HUD wraps to two rows. Portrait is the supported layout.
+- On very narrow stages (landscape phones, and short portrait ones such as 375x553) the HUD wraps to two rows. Portrait is the supported layout.
 - The anglers live in `src/scenes/anglers.ts`, drawn from text maps (one character per grid pixel). Left: yellow bobble hat, long auburn hair, teal scarf, belted pink coat with fur trim. Right: blue beanie, short dark hair, red scarf with a loose end, quilted green jacket, gloved hand on the rod.
 - Their idle animation is breathing, an occasional lean towards each other and a scarf flutter, on timings that do not line up. Only the breathing runs during a mini-game, and nothing moves with reduced motion (the pond's waves and bobber still do).
 - At night they are tinted towards navy, with a warm edge on the lantern side.
@@ -36,9 +37,11 @@
 ### What works
 - The whole loop for all three fish: cast, bite, mini-game, catch card, collection, XP and levels, day and night, mute, and the save.
 - Touch, mouse and Space.
+- Two tabs open at once keep each other's catches and XP.
 - Installable PWA: manifest, icons, offline play, updates that keep the save and never interrupt a round.
 - `npm test`, `npm run typecheck` and `npm run build` pass.
 - Checked in headless desktop Chrome against the production build, at a domain root and in a subfolder: offline reload and a catch, manifest and icon sizes, a second build reaching a returning visitor, no console errors and no external requests.
+- Checked the same way after the review fixes: all three fish with emulated touch input; two tabs in both directions, also with `storage` events blocked to stand in for a frozen tab; a save from the other tab during a mini-game; cleared and throwing storage; the meters clear of the message box at 320x568, 375x553, 360x640, 390x664 and 390x844, by measurement and screenshots; and an install already under way at registration, with a stand-in registration.
 
 ### Not verified
 - No real phone has run it: touch feel, one-thumb comfort, safe areas and notches, and performance or battery are all untested.
@@ -49,6 +52,7 @@
 
 ### Known limits
 - Saves are per browser and device; iPhone Safari and the home screen app are separate.
+- If two tabs record a catch while storage is refusing writes, their counts are not added together.
 - A game left open and visible after being touched only updates once it goes to the background or is reopened.
 - The JavaScript bundle is about 1.2 MB (330 kB compressed), nearly all Phaser, and the build warns about it.
 - `npm audit` reports 4 moderate issues in build tools pulled in by `vite-plugin-pwa` (`glob`, `minimatch`). They are not part of the game.
