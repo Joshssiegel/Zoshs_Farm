@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
+import { canOpenCollection } from '../logic/collection';
 import { createFishing, dismiss, press, update, type Fishing, type FishingStep } from '../logic/fishing';
 import { browserStore } from '../state/browserStore';
 import { loadSave, updateSettings, writeSave, type SaveData } from '../state/save';
 import { createCard } from './card';
+import { createCollection } from './collection';
 import { createHud, element } from './hud';
 import { bindInput, type Input } from './input';
 import { phaseMessage } from './messages';
@@ -32,15 +34,18 @@ export class PondScene extends Phaser.Scene {
     this.add.image(0, 0, 'pond').setOrigin(0);
 
     this.hud = createHud({
+      fish: (keyboard) => collection.open(keyboard),
       night: () => this.commit(updateSettings(this.save, { night: !this.save.settings.night })),
       mute: () => this.commit(updateSettings(this.save, { muted: !this.save.settings.muted })),
     });
+    const collection = createCollection(this.hud.fishButton, () => this.save);
     this.card = createCard(() => this.apply({ fishing: dismiss(this.fishing), save: this.save, events: [] }));
     this.tones = createSound(() => this.save.settings.muted);
     this.pointer = bindInput(element('game'), () => this.apply(press(this.fishing, this.save)));
 
     this.hud.show(this.save);
     this.hud.say(phaseMessage(this.fishing));
+    this.hud.allowCollection(canOpenCollection(this.fishing.phase));
     this.render();
   }
 
@@ -57,6 +62,7 @@ export class PondScene extends Phaser.Scene {
     if (changedPhase) {
       this.hud.say(phaseMessage(fishing));
       this.card.show(fishing);
+      this.hud.allowCollection(canOpenCollection(fishing.phase));
     } else if (fishing.phase === 'minigame' && events.length > 0) {
       const tally = minigameTally(fishing.minigame);
       if (tally !== null) this.hud.say(tally);

@@ -28,8 +28,8 @@ export function bindInput(surface: HTMLElement, onPress: () => void): Input {
     if (document.hidden) release();
   });
   window.addEventListener('keydown', (e) => {
-    // A focused button keeps Space for itself.
-    if (e.code !== 'Space' || e.target instanceof HTMLButtonElement) return;
+    // A focused button keeps Space for itself, and an open dialog keeps it from the pond.
+    if (e.code !== 'Space' || e.target instanceof HTMLButtonElement || document.querySelector('dialog[open]')) return;
     e.preventDefault();
     if (e.repeat) return;
     space = true;

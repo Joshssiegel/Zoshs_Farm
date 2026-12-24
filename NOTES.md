@@ -15,7 +15,10 @@
 - Overlay text scales with the stage (11px to 17px) and sits a little lower than in the prototype, so a two-line message does not cover the meters on a 360x640 phone.
 - Each mechanic has one renderer in `src/scenes/minigames/`, registered by `MechanicId`. Fish sprites are in `src/scenes/fishSprites.ts`, with an optional silhouette colour for the collection screen.
 - The timing zone's centre is now part of its state, and the hit, miss and bell targets are exported constants, so the screen does not repeat them.
-- The catch card is minimal; milestone 5 polishes it. Only its button closes it (not a tap on the pond, not Space unless the button has focus). It has no delay guard, so a very fast tapper could hit "Keep fishing" by accident.
+- Only the card's button closes it (not a tap on the pond, not Space unless the button has focus). It ignores the button for 0.4 s, including a tap that starts in that time, so the last tap of a mini-game cannot dismiss it. A first catch is marked "New fish!".
+- The collection opens only when idle or escaped (the button is disabled otherwise), so a round is never lost. It is a modal `<dialog>` outside the game surface, so its taps cannot cast, and it closes with its button or Escape. Focus returns to the HUD button only if it was opened from the keyboard.
+- Uncaught fish show a silhouette, "???" and "Not caught yet"; their rarity is hidden too.
+- The HUD buttons are drawn pixel icons with aria-labels, to fit one row at 360px. The day/night icon shows what a press switches to; the speaker shows the current state.
 - A button clicked or tapped gives up focus, so Space goes back to the game. A button focused with Tab keeps Space for itself.
 - Tones are skipped while muted. Audio is unlocked on the first gesture; on an iPhone the ring/silent switch may still silence it.
 - On very narrow stages (landscape phones) the HUD wraps to two rows. Portrait is the supported layout.
