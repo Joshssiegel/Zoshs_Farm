@@ -12,15 +12,18 @@ function setText(node: HTMLElement, text: string): void {
   if (node.textContent !== text) node.textContent = text;
 }
 
-export function createHud(onToggleNight: () => void) {
+export function createHud(toggle: { night(): void; mute(): void }) {
   const stats = element('stats');
   const msg = element('msg');
   const night = element<HTMLButtonElement>('night');
-  night.addEventListener('click', onToggleNight);
+  const mute = element<HTMLButtonElement>('mute');
+  night.addEventListener('click', () => toggle.night());
+  mute.addEventListener('click', () => toggle.mute());
   return {
     show(save: SaveData) {
       setText(stats, `Lv ${levelFor(save.xp)} · ${totalCatches(save)} fish`);
       setText(night, save.settings.night ? 'Day' : 'Night');
+      setText(mute, save.settings.muted ? 'Unmute' : 'Mute');
     },
     say(text: string) {
       setText(msg, text);

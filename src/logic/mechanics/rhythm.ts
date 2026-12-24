@@ -1,5 +1,7 @@
 import type { Mechanic } from './types';
 
+export const BELLS_TO_LAND = 5;
+
 export interface Bell {
   /** Seconds from the start at which the bell crosses the line. */
   at: number;
@@ -28,6 +30,6 @@ export const rhythm: Mechanic<RhythmState> = {
   update: (s, dt) => ({ ...s, t: s.t + dt }),
   outcome(s) {
     if (s.t <= s.notes[s.notes.length - 1]!.at + 0.3) return 'playing';
-    return s.hits >= 5 ? 'caught' : 'escaped';
+    return s.hits >= BELLS_TO_LAND ? 'caught' : 'escaped';
   },
 };

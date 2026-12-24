@@ -1,12 +1,15 @@
 import Phaser from 'phaser';
-import { createFishing, press, update, type Fishing, type FishingStep } from '../logic/fishing';
+import { createFishing, dismiss, press, update, type Fishing, type FishingStep } from '../logic/fishing';
 import { browserStore } from '../state/browserStore';
 import { loadSave, updateSettings, writeSave, type SaveData } from '../state/save';
+import { createCard } from './card';
 import { createHud, element } from './hud';
 import { bindInput, type Input } from './input';
 import { phaseMessage } from './messages';
+import { drawMinigame, minigameTally } from './minigames';
 import { canvasPaint, type Paint } from './pixels';
 import { drawPond, GRID_HEIGHT, GRID_WIDTH } from './scenery';
+import { createSound } from './sound';
 
 /** Draws the fishing state and passes input to the logic layer. The rules all live there. */
 export class PondScene extends Phaser.Scene {
@@ -16,6 +19,8 @@ export class PondScene extends Phaser.Scene {
   private paint!: Paint;
   private hud!: ReturnType<typeof createHud>;
   private pointer!: Input;
+  private card!: ReturnType<typeof createCard>;
+  private tones!: ReturnType<typeof createSound>;
 
   constructor() {
     super('pond');
@@ -26,10 +31,12 @@ export class PondScene extends Phaser.Scene {
     this.paint = canvasPaint(this.texture.getContext());
     this.add.image(0, 0, 'pond').setOrigin(0);
 
-    this.hud = createHud(() => {
-      this.commit(updateSettings(this.save, { night: !this.save.settings.night }));
-      this.render();
+    this.hud = createHud({
+      night: () => this.commit(updateSettings(this.save, { night: !this.save.settings.night })),
+      mute: () => this.commit(updateSettings(this.save, { muted: !this.save.settings.muted })),
     });
+    this.card = createCard(() => this.apply({ fishing: dismiss(this.fishing), save: this.save, events: [] }));
+    this.tones = createSound(() => this.save.settings.muted);
     this.pointer = bindInput(element('game'), () => this.apply(press(this.fishing, this.save)));
 
     this.hud.show(this.save);
@@ -42,11 +49,18 @@ export class PondScene extends Phaser.Scene {
     this.render();
   }
 
-  private apply({ fishing, save }: FishingStep): void {
+  private apply({ fishing, save, events }: FishingStep): void {
     const changedPhase = fishing.phase !== this.fishing.phase;
     this.fishing = fishing;
     this.commit(save);
-    if (changedPhase) this.hud.say(phaseMessage(fishing));
+    this.tones.play(events);
+    if (changedPhase) {
+      this.hud.say(phaseMessage(fishing));
+      this.card.show(fishing);
+    } else if (fishing.phase === 'minigame' && events.length > 0) {
+      const tally = minigameTally(fishing.minigame);
+      if (tally !== null) this.hud.say(tally);
+    }
   }
 
   private commit(save: SaveData): void {
@@ -58,6 +72,7 @@ export class PondScene extends Phaser.Scene {
 
   private render(): void {
     drawPond(this.paint, this.fishing, this.game.loop.time / 1000, this.save.settings.night);
+    if (this.fishing.phase === 'minigame') drawMinigame(this.paint, this.fishing.minigame);
     this.texture.refresh();
   }
 }

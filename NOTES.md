@@ -13,3 +13,9 @@
 - The stage is the largest 9:16 box in the safe area with a whole number of device pixels per grid pixel, so there can be a thin border around it.
 - Taps anywhere on the screen count, including the border around the pond, for one-thumb play.
 - Overlay text scales with the stage (11px to 17px) and sits a little lower than in the prototype, so a two-line message does not cover the meters on a 360x640 phone.
+- Each mechanic has one renderer in `src/scenes/minigames/`, registered by `MechanicId`. Fish sprites are in `src/scenes/fishSprites.ts`, with an optional silhouette colour for the collection screen.
+- The timing zone's centre is now part of its state, and the hit, miss and bell targets are exported constants, so the screen does not repeat them.
+- The catch card is minimal; milestone 5 polishes it. Only its button closes it (not a tap on the pond, not Space unless the button has focus). It has no delay guard, so a very fast tapper could hit "Keep fishing" by accident.
+- A button clicked or tapped gives up focus, so Space goes back to the game. A button focused with Tab keeps Space for itself.
+- Tones are skipped while muted. Audio is unlocked on the first gesture; on an iPhone the ring/silent switch may still silence it.
+- On very narrow stages (landscape phones) the HUD wraps to two rows. Portrait is the supported layout.

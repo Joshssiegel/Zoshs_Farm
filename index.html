@@ -26,21 +26,32 @@
       image-rendering: pixelated;
     }
     .box { position: absolute; left: 5%; right: 5%; background: #fbe8c6; border: 3px solid #6b4226; padding: 6px 10px; text-align: center; }
-    #hud { top: 2%; display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+    #hud { top: 2%; display: flex; flex-wrap: wrap; gap: 6px 8px; justify-content: space-between; align-items: center; }
     #stats { margin-right: auto; white-space: nowrap; }
     #msg { bottom: 1.5%; min-height: 2.5em; display: flex; align-items: center; justify-content: center; }
+    #card { top: 22%; }
+    #card[hidden] { display: none; }
+    #fc { display: block; width: 70%; height: auto; margin: 8px auto; image-rendering: pixelated; }
     button {
       font: inherit; background: #46a36b; color: #fff; border: 2px solid #24603d; border-radius: 0;
       padding: 8px 12px; min-height: 40px; cursor: pointer;
     }
+    #mute { min-width: 9ch; }
+    #night { min-width: 8ch; }
   </style>
 </head>
 <body>
   <div id="game">
     <div id="safe">
       <div id="stage" aria-label="Fishing pond">
-        <div class="box" id="hud"><span id="stats"></span><button type="button" id="night">Night</button></div>
+        <div class="box" id="hud"><span id="stats"></span><button type="button" id="mute">Mute</button><button type="button" id="night">Night</button></div>
         <div class="box" id="msg" aria-live="polite"></div>
+        <div class="box" id="card" hidden>
+          <div id="cname"></div>
+          <canvas id="fc" aria-hidden="true"></canvas>
+          <div id="cinfo"></div>
+          <p><button type="button" id="keep">Keep fishing</button></p>
+        </div>
       </div>
     </div>
   </div>
