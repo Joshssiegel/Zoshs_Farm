@@ -23,6 +23,7 @@ export class PondScene extends Phaser.Scene {
   private pointer!: Input;
   private card!: ReturnType<typeof createCard>;
   private tones!: ReturnType<typeof createSound>;
+  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor() {
     super('pond');
@@ -77,7 +78,7 @@ export class PondScene extends Phaser.Scene {
   }
 
   private render(): void {
-    drawPond(this.paint, this.fishing, this.game.loop.time / 1000, this.save.settings.night);
+    drawPond(this.paint, this.fishing, this.game.loop.time / 1000, this.save.settings.night, this.reducedMotion.matches);
     if (this.fishing.phase === 'minigame') drawMinigame(this.paint, this.fishing.minigame);
     this.texture.refresh();
   }

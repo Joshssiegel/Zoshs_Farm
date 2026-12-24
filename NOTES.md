@@ -22,3 +22,7 @@
 - A button clicked or tapped gives up focus, so Space goes back to the game. A button focused with Tab keeps Space for itself.
 - Tones are skipped while muted. Audio is unlocked on the first gesture; on an iPhone the ring/silent switch may still silence it.
 - On very narrow stages (landscape phones) the HUD wraps to two rows. Portrait is the supported layout.
+- The anglers live in `src/scenes/anglers.ts`, drawn from text maps (one character per grid pixel). Left: yellow bobble hat, long auburn hair, teal scarf, belted pink coat with fur trim. Right: blue beanie, short dark hair, red scarf with a loose end, quilted green jacket, gloved hand on the rod.
+- Their idle animation is breathing, an occasional lean towards each other and a scarf flutter, on timings that do not line up. Only the breathing runs during a mini-game, and nothing moves with reduced motion (the pond's waves and bobber still do).
+- At night they are tinted towards navy, with a warm edge on the lantern side.
+- The rod now swings back to the right of the anglers when casting, so it no longer crosses a hat.

@@ -1,4 +1,5 @@
 import { CAST_SECONDS, type Fishing } from '../logic/fishing';
+import { anglerPose, drawAnglers, drawRodHand } from './anglers';
 import { line, type Paint } from './pixels';
 
 export const GRID_WIDTH = 90;
@@ -48,21 +49,6 @@ function drawScenery(b: Paint, now: number, night: boolean): void {
   b(38, 130, 4, 16, '#6e4222');
 }
 
-function drawAnglers(b: Paint, night: boolean): void {
-  for (const [x, coat, hat] of [[6, '#e8647c', '#ffd166'], [23, '#46a36b', '#8ecae6']] as const) {
-    b(x + 2, 111, 10, 12, coat);
-    b(x, 113, 2, 7, coat);
-    b(x + 12, 113, 2, 7, coat);
-    b(x + 3, 104, 8, 8, '#5a3a22');
-    b(x + 2, 103, 10, 3, hat);
-    b(x + 4, 99, 6, 4, hat);
-  }
-  if (night) {
-    b(43, 117, 4, 5, '#ffd36b');
-    b(36, 110, 18, 18, 'rgba(255, 211, 107, 0.18)');
-  }
-}
-
 function drawRod(b: Paint, tipX: number, tipY: number): void {
   line(b, ROD_BASE.x, ROD_BASE.y, tipX, tipY, '#6b4226', 2);
 }
@@ -76,7 +62,7 @@ const lerp = (a: number, to: number, p: number) => a + (to - a) * p;
 
 /** The rod whips back, then the bobber flies out in an arc and drops to its spot. */
 function drawCast(b: Paint, progress: number): void {
-  const back = { x: 28, y: 93 };
+  const back = { x: 42, y: 91 };
   if (progress < WINDUP) {
     const p = progress / WINDUP;
     const x = lerp(ROD_TIP.x, back.x, p);
@@ -122,8 +108,9 @@ function drawTackle(b: Paint, fishing: Fishing, now: number): void {
 }
 
 /** The whole pond, without the mini-game meters. `now` is in seconds. */
-export function drawPond(paint: Paint, fishing: Fishing, now: number, night: boolean): void {
+export function drawPond(paint: Paint, fishing: Fishing, now: number, night: boolean, reducedMotion: boolean): void {
   drawScenery(paint, now, night);
-  drawAnglers(paint, night);
+  drawAnglers(paint, night, anglerPose(now, fishing.phase === 'minigame', reducedMotion));
   drawTackle(paint, fishing, now);
+  drawRodHand(paint, night);
 }
