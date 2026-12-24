@@ -29,6 +29,10 @@ export class PondScene extends Phaser.Scene {
     super('pond');
   }
 
+  get phase(): Fishing['phase'] {
+    return this.fishing.phase;
+  }
+
   create(): void {
     this.texture = this.textures.createCanvas('pond', GRID_WIDTH, GRID_HEIGHT)!;
     this.paint = canvasPaint(this.texture.getContext());
