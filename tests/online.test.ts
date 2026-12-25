@@ -8,6 +8,7 @@ import { defaultSave, addPlayer } from '../src/state/save';
 import { readCommand } from '../src/world/commands';
 import { makeFoe } from '../src/world/foes';
 import { seenAt } from '../src/world/seats';
+import { FOE_REACH, targetFor } from '../src/world/targets';
 import { center, DOORSTEP, type World, type WorldEvent } from '../src/world/state';
 
 /** A host and some phones joined by a pretend network, all on one pretend clock. */
@@ -185,6 +186,22 @@ describe('a shared farm', () => {
     }
     expect(own(josh).shooed.grumpkin).toBe(1);
     expect(own(sam).shooed.grumpkin).toBe(1);
+  });
+
+  it('agrees with every phone on which grump is being aimed at', () => {
+    const { room, josh, sam, run } = valley();
+    room.world.foes = [];
+    const foe = makeFoe(room.world, 'frostling', own(josh).x, own(josh).y + 28);
+    room.world.foes.push(foe);
+    run(0.3);
+    josh.session.send({ type: 'act' });
+    run(0.2);
+    const copy = josh.session.world.foes.find((f) => f.id === foe.id)!;
+    expect(Math.hypot(copy.x - own(josh).x, copy.y - own(josh).y)).toBeGreaterThan(FOE_REACH);
+    expect(targetFor(josh.session.world, own(josh))).toEqual({ type: 'foe', id: foe.id });
+    expect(targetFor(room.world, room.world.players[josh.session.me]!)).toEqual({ type: 'foe', id: foe.id });
+    // Sam has not bopped it.
+    expect(targetFor(sam.session.world, own(sam))).not.toEqual({ type: 'foe', id: foe.id });
   });
 
   it('lets a bird be befriended, and nobody else barge in', () => {

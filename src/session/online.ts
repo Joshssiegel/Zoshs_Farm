@@ -169,6 +169,11 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
       player.safe = 1.2;
       if (mine) player.push = { x: event.x, y: event.y, t: 0.16 };
     } else if (event.type === 'fainted') player.safe = 3;
+    else if (event.type === 'bop') {
+      // The host goes by this to tell what is being aimed at, so this copy has to know it too.
+      const foe = world.foes.find((f) => f.id === event.foe);
+      if (foe && !foe.by.includes(player.id)) foe.by.push(player.id);
+    }
   };
 
   const start = (full: Shared) => {

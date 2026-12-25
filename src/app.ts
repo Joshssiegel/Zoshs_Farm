@@ -82,6 +82,8 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   let changing = false;
   let target: Target | null = null;
   let actHeld = false;
+  /** The button has been held down since there was a grump to bop. */
+  let bopping = false;
   let sinceSave = 0;
   let dirty = false;
   let wasBusy = false;
@@ -472,10 +474,8 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     const near = who !== undefined && who.map === myself(session).map && !activity;
     if ((e.type === 'tap' || e.type === 'felled') && outside) chip(e.node, e.type === 'felled');
     else if (e.type === 'bop' && outside) view.effects.bits(e.x, e.y - 10, ['#fff6dc', '#ffd166'], 12);
-    else if (e.type === 'cheered' && outside) {
-      view.effects.puff(e.x, e.y - 8);
-      view.effects.hearts(e.x, e.y - 14);
-    } else if (e.type === 'emote') {
+    else if (e.type === 'cheered' && outside) view.cheer(session.world, e.kind, e.x, e.y, who?.x ?? e.x);
+    else if (e.type === 'emote') {
       if (activity) chatter.emote(nameOf(e.player), e.emote, e.player === session.me);
       else view.emote(e.player, e.emote);
     } else if (e.type === 'said') {
@@ -705,7 +705,11 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       const { steer } = myself(session);
       if (x !== steer.x || y !== steer.y) session.send({ type: 'steer', x, y });
       // Held down, the button keeps swinging, but never opens or enters anything twice.
-      if ((actHeld || walking.acting()) && myself(session).swing === 0 && (target?.type === 'foe' || target?.type === 'node')) act();
+      const held = actHeld || walking.acting();
+      if (!held) bopping = false;
+      else if (target?.type === 'foe') bopping = true;
+      // Nor does cheering up a grump run on into the tree behind it.
+      if (held && myself(session).swing === 0 && (target?.type === 'foe' || (target?.type === 'node' && !bopping))) act();
 
       hear(session.tick(dt));
       countMissed();
