@@ -5,6 +5,8 @@ import { isFurniture, isItem } from '../logic/items';
 import type { Angler } from '../logic/progress';
 import { FOE_NAMES, QUESTS } from '../logic/quests';
 import { NPCS } from '../logic/townsfolk';
+import { TILE } from '../world/map';
+import { mapOf } from '../world/space';
 import { cleanName, createPlayer, createWorld, DOORSTEP, LOOK_IDS, maxHearts, type Placed, type Player, type PlayerId, type World } from '../world/state';
 
 export interface Settings {
@@ -120,6 +122,9 @@ export function readWorld(raw: Obj): World {
   }
   if (isObject(raw.players)) {
     for (const [id, p] of Object.entries(raw.players)) if (isObject(p)) world.players[id] = readPlayer(id, p);
+    // The valley changes a little between versions. Nobody should wake up stuck inside a bench.
+    const { solid, w } = mapOf(world, 'valley');
+    for (const p of Object.values(world.players)) if (solid[Math.floor((p.y - 0.01) / TILE) * w + Math.floor(p.x / TILE)]) Object.assign(p, DOORSTEP);
   }
   return world;
 }

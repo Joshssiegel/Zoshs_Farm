@@ -60,8 +60,9 @@ export interface Player {
   shooed: Partial<Record<FoeId, number>>;
   /** Visits to each neighbour, which picks their next line. */
   chats: Partial<Record<NpcId, number>>;
-  /** Seconds left of a swing, of being safe after a knock, and of a knockback. */
+  /** Seconds left of a swing, of settling on a seat, of being safe after a knock, and of a knockback. */
   swing: number;
+  settle: number;
   safe: number;
   push: { x: number; y: number; t: number };
   /** When they last let a wish lantern go. Not kept. */
@@ -208,7 +209,7 @@ export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
   return {
     id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false, abed: null, seat: null,
     hearts: 5, coins: 20, xp: 0, caught: {}, bag: {}, tools: 0, birds: {}, meals: {}, tastes: {}, companion: null, birdNames: {},
-    riding: false, quests: {}, shooed: {}, chats: {}, swing: 0, safe: 0, push: { x: 0, y: 0, t: 0 },
+    riding: false, quests: {}, shooed: {}, chats: {}, swing: 0, settle: 0, safe: 0, push: { x: 0, y: 0, t: 0 },
   };
 }
 
