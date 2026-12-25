@@ -4,7 +4,7 @@ import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
 import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, sleepingSprite, type LOOKS, type Step } from '../art/people';
-import type { Sprite } from '../art/sprite';
+import { mix, type Sprite } from '../art/sprite';
 import { bedSprite, candleSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
@@ -14,6 +14,7 @@ import { hash2 } from '../logic/random';
 import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
+import { lanternsOwed } from '../world/festival';
 import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
 import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
@@ -74,6 +75,7 @@ const LAMP_LIKE: Partial<Record<PropKind, { dy: number; r: number }>> = {
 /** The lights strung across the square for the festival, from lamp to lamp. */
 const STRINGS = [[59, 38, 66, 34], [66, 34, 73, 38], [59, 46, 59, 38], [73, 38, 73, 46], [59, 46, 66, 48], [66, 48, 73, 46]] as const;
 const BULBS = ['#ffd166', '#ff9ab0', '#a5e6ff', '#b8f0a0'];
+const DIM_BULBS = BULBS.map((color) => mix(color, '#33203f', 0.35));
 
 const EMOTE_SECONDS = 2.4;
 
@@ -266,6 +268,8 @@ export function createWorldView() {
       /** Signs for the player, drawn last so the night does not dim them. */
       const marks: (() => void)[] = [];
       const glows: Glow[] = [];
+      /** Bulbs on strings, drawn over the night so they keep their colours. */
+      const bulbs: [x: number, y: number, color: string][] = [];
       walk += dt;
       const stride = (Math.floor(walk * 7) % 2 ? 1 : 2) as 1 | 2;
       if (headings.size > 200) headings.clear();
@@ -324,6 +328,8 @@ export function createWorldView() {
           tall(propSprite(prop.kind, variantOf(prop.x, prop.y), world.festival), x, y);
           const lamp = LAMP_LIKE[prop.kind];
           if (lamp) glows.push({ x, y: y + lamp.dy, r: lamp.r });
+          // Its star.
+          if (prop.kind === 'bigtree' && world.festival) glows.push({ x, y: y - 94, r: 16, cool: true });
           if (prop.w >= 5) for (const side of [-0.32, 0.32]) glows.push({ x: x + side * prop.w * TILE, y: y - 14, r: 22 });
         }
         drawHome();
@@ -386,6 +392,7 @@ export function createWorldView() {
       effects.draw(ctx, cx, cy, dt);
       if (!still && map.id === 'valley') drawWeather();
       drawLight();
+      for (const [x, y, color] of bulbs) p(x, y, 3, 4, color);
       effects.draw(ctx, cx, cy, dt, true);
       for (const mark of marks) mark();
       if (ghost) drawGhost(ghost);
@@ -499,10 +506,13 @@ export function createWorldView() {
           shadow(x, y, 7);
           figure(personSprite(look, dir, 0), x, y);
         } });
+        // The host of the festival is not to be left in the dark.
+        if (id === 'maple' && world.festival) glows.push({ x, y: y - 18, r: 30 });
         const quest = questFor(id, me.quests, questView(world, me));
-        if (!quest || quest.status === 'active') return;
+        const owed = id === 'maple' && lanternsOwed(world);
+        if ((!quest || quest.status === 'active') && !owed) return;
         const bounce = still ? 0 : Math.round(Math.sin(now * 4) * 1.5);
-        marks.push(() => drawMark(Math.round(x - cx), Math.round(y - cy) - 48 + bounce, quest.status === 'ready'));
+        marks.push(() => drawMark(Math.round(x - cx), Math.round(y - cy) - 48 + bounce, quest?.status !== 'offer'));
       }
 
       function drawMark(x: number, y: number, ready: boolean): void {
@@ -667,7 +677,7 @@ export function createWorldView() {
             const y = y0 * TILE - 20 + (y1 - y0) * TILE * t + Math.sin(t * Math.PI) * 12 - cy;
             p(x, y - 1, 2, 1, '#4a4460');
             const on = still || Math.sin(now * 2 + i * 1.7 + s) > -0.6;
-            p(x, y, 3, 4, on ? BULBS[(i + s) % 4]! : '#b9a27a');
+            bulbs.push([x, y, (on ? BULBS : DIM_BULBS)[(i + s) % 4]!]);
             if (i % 3 === 1) glows.push({ x: x + cx, y: y + cy, r: 22 });
           }
         });

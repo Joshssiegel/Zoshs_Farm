@@ -64,6 +64,37 @@ describe('the Lantern Festival', () => {
     expect(world.players.Wren!.abed).toBe('morning');
   });
 
+  it('never moves the clock while one is going, however late', () => {
+    // The first is lit at 3:54 am and the second at 4:33, or when only the last lanterns are left.
+    for (const seconds of [19.5, FESTIVAL_MINUTES / 2 + 10]) {
+      const { world, send, wait } = farm(27 * HOUR + 54, 'Zosh', 'Sam');
+      world.home.tier = 3;
+      ready(world.players.Zosh!);
+      ready(world.players.Sam!);
+      send('Zosh', { type: 'finishQuest', quest: 'festival' });
+      expect(world.clock).toBe(27 * HOUR + 54);
+      wait(seconds);
+      const { clock } = world;
+      const before = festivalLanterns(world.lanterns!, clock);
+      expect(before.length).toBeGreaterThan(5);
+      send('Sam', { type: 'finishQuest', quest: 'festival' });
+      expect(world.clock).toBe(clock);
+      expect(festivalLanterns(world.lanterns!, clock)).toEqual(expect.arrayContaining(before));
+      expect(world.lanterns!.until).toBe(clock + FESTIVAL_MINUTES);
+    }
+  });
+
+  it('is not held for asking, unless it was before there were lanterns', () => {
+    const { world, send } = farm(10 * HOUR, 'Zosh');
+    expect(send('Zosh', { type: 'lightLanterns' })).toEqual([]);
+    expect(world).toMatchObject({ festival: false, lanterns: null, clock: 10 * HOUR });
+    world.festival = true;
+    expect(send('Zosh', { type: 'lightLanterns' })).toEqual([{ type: 'lanternsLit', player: 'Zosh' }]);
+    expect(isNight(world.clock)).toBe(true);
+    expect(world.players.Zosh).toMatchObject({ coins: 20, xp: 0, bag: {} });
+    expect(send('Zosh', { type: 'lightLanterns' })).toEqual([]);
+  });
+
   it('loses nobody anything when it skips the day, just before morning', () => {
     const { world, send, wait } = farm(29 * HOUR, 'Zosh', 'Sam', 'Wren');
     world.home.tier = 3;
@@ -186,11 +217,11 @@ describe('wish lanterns', () => {
     world.festival = true;
     const me = world.players.Zosh!;
     // In front of the bench to the left of the tree, and then on it.
-    Object.assign(me, { x: 63 * 16 + 8, y: 42 * 16, dir: 'up' });
-    expect(targetFor(world, me)).toEqual({ type: 'seat', x: 62, y: 40 });
+    Object.assign(me, { x: 62 * 16 + 8, y: 42 * 16, dir: 'up' });
+    expect(targetFor(world, me)).toEqual({ type: 'seat', x: 61, y: 40 });
     send('Zosh', { type: 'act' });
     expect(targetFor(world, me)).toEqual({ type: 'stand' });
-    Object.assign(world.players.Sam!, { x: 62 * 16 + 8, y: 42 * 16, dir: 'up' });
+    Object.assign(world.players.Sam!, { x: 61 * 16 + 8, y: 42 * 16, dir: 'up' });
     send('Sam', { type: 'act' });
     expect(targetFor(world, me)).toEqual({ type: 'player', id: 'Sam' });
     send('Zosh', { type: 'stand' });

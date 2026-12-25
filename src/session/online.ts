@@ -176,6 +176,8 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
     // Everything afresh, in case this is a return after some time away.
     glides.clear();
     Object.assign(world, { lanterns: null, nodes: {}, foes: [], wild: [], players: { [me]: self() } });
+    // A host from before the lanterns cannot light any, so Maple should not offer: theirs were long ago.
+    if (full.lanterns === undefined) world.lanterns = { from: 0, until: 0 };
     apply(full);
   };
 

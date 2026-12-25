@@ -46,8 +46,9 @@ function worldNotes(event: WorldEvent): readonly Note[] {
       return [[392, 0.2], [330, 0.4], [262, 0.6, 0.5]];
     case 'healed':
       return [[587, 0], [784, 0.1]];
+    case 'lanternsLit':
+      return FESTIVAL_TUNE;
     case 'questDone':
-      return event.quest === 'festival' ? [...FANFARE, ...FESTIVAL_TUNE] : FANFARE;
     case 'levelUp':
     case 'built':
     case 'toolsUp':

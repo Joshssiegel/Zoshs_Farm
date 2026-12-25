@@ -8,7 +8,7 @@ import { QUESTS, questReady, type QuestView } from '../logic/quests';
 import { roll } from '../logic/random';
 import { buyPrice, NPCS } from '../logic/townsfolk';
 import type { Command } from './commands';
-import { holdFestival, wish } from './festival';
+import { holdFestival, lanternsOwed, wish } from './festival';
 import { hitFoes } from './foes';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
 import { freePlace, seatsOn, shareSeat } from './seats';
@@ -399,13 +399,16 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       if (player.quests[quest.id] !== 'active' || !questReady(quest, questView(world, player))) return;
       for (const goal of quest.goals) if (goal.type === 'bring') takeAll(player.bag, goal.items);
       player.quests[quest.id] = 'done';
-      if (quest.id === 'festival') holdFestival(world, tellTo);
+      if (quest.id === 'festival') holdFestival(world, player, tellTo);
       earn(player, quest.reward.coins, tell);
       gain(player, quest.reward.items, tell);
       gainXp(player, 30, tell);
       tell({ type: 'questDone', quest: quest.id });
       return;
     }
+    case 'lightLanterns':
+      if (lanternsOwed(world)) holdFestival(world, player, tellTo);
+      return;
     case 'landFish': {
       const { xp, count } = catchResult(player, command.fish);
       player.caught[command.fish] = count;

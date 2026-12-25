@@ -127,7 +127,7 @@ export interface World {
   grumpBack: number;
   /** The Lantern Festival has been held, so the town is lit up for good. */
   festival: boolean;
-  /** The latest festival to be held, whether or not it is still going. */
+  /** The latest festival to be held, whether or not it is still going. Null if that was before there were lanterns. */
   lanterns: Festival | null;
 }
 
@@ -159,6 +159,8 @@ export type WorldEvent = { player: PlayerId } & (
   /** The host of a shared farm adds when, in its own milliseconds. No two remarks share one. */
   | { type: 'said'; text: string; at?: number }
   | { type: 'hug'; with: PlayerId }
+  /** The Lantern Festival begins, or goes on for longer. */
+  | { type: 'lanternsLit' }
   /** A wish lantern let go: from where, and when by the world's clock. */
   | { type: 'wish'; x: number; y: number; at: number }
   | { type: 'gave'; to: PlayerId; item: ItemId | 'coins'; count: number }

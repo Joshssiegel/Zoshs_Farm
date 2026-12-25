@@ -43,7 +43,7 @@ const DIRS: readonly Dir[] = ['down', 'up', 'left', 'right'];
 
 /** Things that happen to a player that everyone gets to see. The rest is told to that player alone. */
 const PUBLIC: readonly WorldEvent['type'][] = [
-  'swing', 'tap', 'felled', 'bop', 'cheered', 'hurt', 'fainted', 'built', 'abed', 'slept', 'befriended', 'levelUp', 'questDone', 'emote', 'said', 'hug', 'wish', 'arrived', 'left',
+  'swing', 'tap', 'felled', 'bop', 'cheered', 'hurt', 'fainted', 'built', 'abed', 'slept', 'befriended', 'levelUp', 'questDone', 'emote', 'said', 'hug', 'wish', 'lanternsLit', 'arrived', 'left',
 ];
 
 interface Guest {

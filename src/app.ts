@@ -40,6 +40,7 @@ import { createTitle } from './ui/title';
 import { createWorldHud } from './ui/worldHud';
 import { questView } from './world/act';
 import { biomeAt, inRect, mapNodeKind, TILE, waterAt, YARD } from './world/map';
+import { lanternsOwed, lightingTime } from './world/festival';
 import { facing, targetFor } from './world/targets';
 import { birdName, buddyLook, createPlayer, createWorld, type LookId, type Player, type PlayerId, type Target, type World, type WorldEvent } from './world/state';
 
@@ -449,15 +450,32 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       const { quest: q } = quest;
       const finish = () => {
         session.send({ type: 'finishQuest', quest: q.id });
-        talk.say(npc.name, face, `${q.thanks} (You get ${rewardText(q)}.)`, [{ label: 'Lovely!', act() {} }]);
+        // The festival's last words stand alone. What you get for it is a toast.
+        talk.say(npc.name, face, q.id === 'festival' ? q.thanks : `${q.thanks} (You get ${rewardText(q)}.)`, [{ label: 'Lovely!', act() {} }]);
       };
       const handing = q.goals.find((g) => g.type === 'bring');
       if (handing) talk.say(npc.name, face, `Ooh, is that for me? (Give ${bagText(handing.items)}.)`, [{ label: 'Hand it over', act: finish }, ...extras, { label: 'Not yet', act() {} }]);
+      else if (q.id === 'festival') askToLight(finish);
       else finish();
+    } else if (id === 'maple' && lanternsOwed(session.world)) {
+      askToLight(() => {
+        session.send({ type: 'lightLanterns' });
+        talk.say(npc.name, face, 'Look up. Look at it all.', [{ label: 'Lovely!', act() {} }]);
+      });
     } else {
       const reminder = quest ? ` (${quest.quest.title}: ${questProgress(quest.quest, questView(session.world, me)).map((g) => `${g.text} ${g.have}/${g.need}`).join(', ')})` : '';
       talk.say(npc.name, face, lines[visit % lines.length]! + reminder, [...extras, bye]);
     }
+  }
+
+  /** Mayor Maple lights nothing without asking, as it changes the time of day for everyone. */
+  function askToLight(light: () => void): void {
+    const { world } = session;
+    const evening = lightingTime(world) !== world.clock ? ' Evening will come for the whole valley.' : '';
+    talk.say(NPCS.maple.name, portrait('maple'), `Everything is ready. Shall we light the lanterns?${evening} Fetch anyone you want beside you.`, [
+      { label: 'Light the lanterns', act: light },
+      { label: 'Not just yet', act() {} },
+    ]);
   }
 
   /** Asks people over to the Lantern Festival, whatever they were doing when it began. */
@@ -474,7 +492,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if (whispered === lanterns.until) return;
       whispered = lanterns.until;
       chatter.note('The Lantern Festival', 'is on in the square. No hurry, it goes on a while.');
-    } else if (announced?.until !== lanterns.until) {
+    } else if (announced?.until !== lanterns.until && !talk.open) {
       announced = lanterns;
       const me = myself(session);
       const there = me.map === 'valley' && biomeAt(me.x / TILE, me.y / TILE) === 'town';
@@ -519,8 +537,8 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       else tags.say(e.player, e.text);
     }
     else if (e.type === 'wish') view.wish(e);
-    else if (e.type === 'questDone') {
-      if (e.quest === 'festival' && fallsDark(clockWas, session.world.clock)) dusk = { before: clockWas, t: 0 };
+    else if (e.type === 'lanternsLit') {
+      if (fallsDark(clockWas, session.world.clock)) dusk = { before: clockWas, t: 0 };
     } else if (e.type === 'hug') {
       const friend = session.world.players[e.with];
       if (near && friend) view.hug(who, friend);
@@ -535,7 +553,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     else if (e.type === 'abed') worldHud.toast(`${nameOf(e.player)} is in bed. Sleep too, and it will be ${e.until}.`);
     else if (e.type === 'built') worldHud.toast(`${nameOf(e.player)} built the ${HOME_TIERS[e.tier]!.name.toLowerCase()}!`);
     else if (e.type === 'befriended' && e.first) worldHud.toast(`${nameOf(e.player)} befriended the ${BIRDS[e.bird].name}!`, birdImage(e.bird));
-    else if (e.type === 'questDone' && e.quest === 'festival') worldHud.toast(`${nameOf(e.player)} brought the Lantern Festival back!`);
+    else if (e.type === 'lanternsLit') worldHud.toast(`${nameOf(e.player)} lit the festival lanterns!`);
     else if (e.type === 'wish') {
       if (activity || !onScreen(session.world.players[e.player])) return;
     } else if (e.type !== 'said' && e.type !== 'emote') return;
@@ -597,6 +615,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
           break;
         case 'questDone':
           worldHud.toast(`Quest done: ${QUESTS[e.quest].title}`);
+          if (e.quest === 'festival') worldHud.toast(`You got ${rewardText(QUESTS[e.quest])}.`);
           break;
         case 'abed':
           worldHud.toast(`Tucked in. It will be ${e.until} once everyone is.`);

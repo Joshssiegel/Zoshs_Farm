@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOME_TIERS } from '../src/logic/crafting';
+import { isNight } from '../src/logic/clock';
 import { createRoom, foundFarm, MAX_SAID, readFarm, type FarmRecord, type Link } from '../src/server/room';
 import { createUnread } from '../src/session/remarks';
 import { createOnlineSession, type OnlineSession } from '../src/session/online';
@@ -8,6 +9,7 @@ import { defaultSave, addPlayer } from '../src/state/save';
 import { readCommand } from '../src/world/commands';
 import { makeFoe } from '../src/world/foes';
 import { seenAt } from '../src/world/seats';
+import { lanternsOwed } from '../src/world/festival';
 import { center, DOORSTEP, type World, type WorldEvent } from '../src/world/state';
 
 /** A host and some phones joined by a pretend network, all on one pretend clock. */
@@ -340,6 +342,26 @@ describe('a shared farm', () => {
     expect(readFarm(JSON.parse(JSON.stringify(room.store())))!.world.lanterns).toEqual(room.world.lanterns);
   });
 
+  it('lights the lanterns once for a farm that held the festival before there were any', () => {
+    const { room, josh, sam, run } = valley(0.06, (w) => {
+      w.festival = true;
+      w.clock = 10 * 60;
+    });
+    const coins = own(sam).coins;
+    expect(lanternsOwed(sam.session.world)).toBe(true);
+    sam.session.send({ type: 'lightLanterns' });
+    run(0.5);
+    expect(josh.events).toContainEqual({ type: 'lanternsLit', player: sam.session.me });
+    expect(isNight(josh.session.world.clock)).toBe(true);
+    const { lanterns } = josh.session.world;
+    expect(lanterns).toEqual(room.world.lanterns);
+    // Only the once, whatever a phone may ask.
+    josh.session.send({ type: 'lightLanterns' });
+    run(0.5);
+    expect(room.world.lanterns).toEqual(lanterns);
+    expect(own(sam)).toMatchObject({ coins, bag: {}, quests: {} });
+  });
+
   it('shows everyone the same wish lanterns, without storing anything for them', () => {
     const { room, josh, sam, run } = valley(0.06, (w) => {
       w.festival = true;
@@ -368,10 +390,13 @@ describe('a shared farm', () => {
     room.receive({ send: (text) => void (hi ||= text), close: () => {} }, JSON.stringify({ t: 'hello', v: PROTOCOL, name: 'Wren', look: 'plum' }));
     const old = JSON.parse(hi);
     delete old.shared.lanterns;
+    old.shared.festival = true;
     on!.open();
     on!.text(JSON.stringify(old));
     expect(session.state).toBe('live');
-    expect(session.world.lanterns).toBeNull();
+    expect(lanternsOwed(session.world)).toBe(false);
+    session.send({ type: 'lightLanterns' });
+    expect(session.world.lanterns!.until).toBeLessThan(session.world.clock);
   });
 
   it('keeps everyone and everything when stored, whoever is there', () => {
