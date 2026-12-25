@@ -299,13 +299,13 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     if (!whose) return;
     const me = myself(session);
     const name = birdName(whose, bird);
-    view.effects.hearts(me.x, me.y - 30);
+    const asleep = view.pet(me, owner, bird);
     if (owner !== me.id) {
-      talk.say(name, birdImage(bird), `${whose.name}’s ${BIRDS[bird].name}. It leans into your hand.`, [{ label: 'Bye!', act() {} }]);
+      talk.say(name, birdImage(bird), `${whose.name}’s ${BIRDS[bird].name}. It ${asleep ? 'sighs happily and sleeps on' : 'leans into your hand'}.`, [{ label: 'Bye!', act() {} }]);
       return;
     }
     const now = me.companion ? ` ${birdName(me, me.companion)} would stay here.` : '';
-    talk.say(name, birdImage(bird), `${me.birdNames[bird] ? `Your ${BIRDS[bird].name}` : 'It'} is happy to see you. Rides at ${BIRDS[bird].speed}x speed.${now}`, [
+    talk.say(name, birdImage(bird), `${me.birdNames[bird] ? `Your ${BIRDS[bird].name}` : 'It'} is ${asleep ? 'fast asleep' : 'happy to see you'}. Rides at ${BIRDS[bird].speed}x speed.${now}`, [
       { label: 'Come with me', act: () => takeAlong(bird) },
       { label: 'Name', act: () => nameBird(bird) },
       { label: 'Bye!', act() {} },

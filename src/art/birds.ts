@@ -339,6 +339,128 @@ export const nestledSprite = cached((id: BirdId): Sprite => {
   return { ...s, image, h: image.height, ay: image.height - 1 };
 });
 
+/** A closed eye, and the rosy cheek under it. */
+function drawShutEye(p: Paint, x: number, y: number, blush = true): void {
+  p(x - 1, y - 1, 1, 1, '#33203f');
+  p(x, y, 2, 1, '#33203f');
+  p(x + 2, y - 1, 1, 1, '#33203f');
+  if (blush) p(x, y + 2, 2, 1, '#f5a09a');
+}
+
+/** Fast asleep, side on: a round heap of feathers with its head tucked in. Long necks fold back along the body. */
+function drawAsleep(p: Paint, id: BirdId, breath: 0 | 1): void {
+  const b = BUILDS[id];
+  const rx = b.size[0];
+  const ry = b.size[1] + 0.5 + breath / 2;
+  const cx = 18;
+  const cy = Math.round(GROUND - ry);
+  const top = Math.round(cy - ry);
+
+  if (id === 'peacock') {
+    // Its train is laid out along the ground.
+    for (const [dx, dy, r] of [[-15, 5, 3], [-11, 0, 4], [-9, 4, 4]] as const) {
+      ellipse(p, cx + dx, cy + dy - 1, r + 1, r, '#2f8f8a');
+      ellipse(p, cx + dx, cy + dy - 1, r - 1, r - 1, '#57c9a8');
+      p(cx + dx - 1, cy + dy - 1, 3, 1, '#fff3b8');
+      p(cx + dx, cy + dy - 2, 1, 3, '#fff3b8');
+    }
+  } else drawTail(p, id, cx - rx + 2, cy + 2, b);
+  ellipse(p, cx, cy, rx, ry, b.body);
+  ellipse(p, cx + 2, cy + ry * 0.45, rx * 0.72, ry * 0.5, b.belly);
+
+  const wing = () => {
+    ellipse(p, cx - 3, cy + 1, rx * 0.62, ry * 0.52, b.wing);
+    ellipse(p, cx - 4, cy, rx * 0.4, ry * 0.25, light(b.wing, 0.3));
+    p(cx - 3 - Math.round(rx * 0.62), cy + 2, 3, 2, dark(b.wing, 0.2));
+    if (id === 'flamingo') for (const dx of [-5, -1, 3]) p(cx - 3 + dx, cy - 1, 2, 4, '#e5484d');
+    if (id === 'peacock') for (const [dx, dy] of [[-5, 0], [-1, 2], [2, 0]] as const) p(cx - 1 + dx, cy + dy, 1, 1, '#fff3b8');
+    if (id === 'swan') {
+      p(cx - 8, cy + 2, 9, 1, '#8fb8ff');
+      p(cx - 7, cy + 3, 7, 1, '#d7a4ff');
+    }
+  };
+
+  const r = b.head;
+  if (b.neck > 1) {
+    // The neck comes up from the chest and bends back, and the beak goes under the wing.
+    const hx = cx - 1;
+    const hy = top + 1;
+    const edge = dark(b.body, 0.4);
+    const neck: [number, number][] = [];
+    for (let i = 0; i <= 20; i++) {
+      const a = -0.6 + (i / 20) * 2.9;
+      neck.push([Math.round(cx + 4 + Math.cos(a) * 5), Math.round(top + 4 - Math.sin(a) * 6)]);
+    }
+    for (const [x, y] of neck) ellipse(p, x, y, 3, 3, edge);
+    for (const [x, y] of neck) ellipse(p, x, y, 2, 2, b.body);
+    p(cx + 6, top + 7, 5, 4, b.body);
+    if (id === 'flamingo') for (const [dx, dy, w, h] of [[7, 5, 5, 2], [7, 0, 5, 2], [3, -4, 2, 5]] as const) p(cx + dx, top + dy, w, h, '#fff');
+    if (id === 'goose') {
+      p(cx + 7, top + 4, 5, 2, '#d9443f');
+      p(cx + 8, top + 6, 3, 3, '#ffd166');
+      p(cx + 9, top + 8, 1, 1, '#8a5a1f');
+    }
+    ellipse(p, hx, hy, r + 1, r + 1, edge);
+    ellipse(p, hx, hy, r, r, b.body);
+    ellipse(p, hx + 1, hy - r / 2, r / 2, r / 3, light(b.body, 0.45));
+    if (id === 'heron') {
+      p(hx - 1, hy - 5, 8, 2, '#48659b');
+      p(hx + 5, hy - 4, 4, 1, '#48659b');
+    }
+    if (id === 'peacock') for (const dx of [-2, 0, 2]) {
+      p(hx + dx, hy - r - 3, 1, 3, b.wing);
+      p(hx + dx, hy - r - 4, 1, 1, '#fff3b8');
+    }
+    if (id === 'flamingo') {
+      p(hx - r - 1, hy + 1, 3, 3, '#ffe3ea');
+      p(hx - r - 2, hy + 3, 3, 3, b.beak);
+    } else if (id === 'heron') for (let i = 0; i < 7; i++) p(hx - r + 1 - i, hy + 1 + (i >> 1), 2, 2, b.beak);
+    else p(hx - r - 1, hy + 1, 3, 3, b.beak);
+    wing();
+    drawShutEye(p, hx - 2, hy, id !== 'heron');
+    return;
+  }
+
+  wing();
+  const hx = Math.round(cx + rx * 0.5);
+  const hy = Math.round(top + r * 0.55);
+  ellipse(p, hx, hy, r, r, b.body);
+  ellipse(p, hx - 1, hy - r / 2, r / 2, r / 3, light(b.body, 0.45));
+  if (id === 'owl') {
+    ellipse(p, hx + 1, hy + 1, 6, 5, b.belly);
+    for (const dx of [-7, 5]) p(hx + dx, hy - 9, 3, 4, b.wing);
+    drawShutEye(p, hx - 3, hy + 1);
+    drawShutEye(p, hx + 3, hy + 1);
+    p(hx + 1, hy + 3, 2, 2, b.beak);
+    return;
+  }
+  if (id === 'robin') ellipse(p, hx + 2, hy + 3, 4, 3, b.belly);
+  if (id === 'duck') p(hx - 2, hy - r - 2, 2, 3, b.wing);
+  if (id === 'chick') {
+    p(hx - 1, hy - r - 2, 1, 3, b.wing);
+    p(hx + 1, hy - r - 1, 1, 2, b.wing);
+  }
+  p(hx + r - 3, hy + 2, id === 'duck' ? 4 : 3, 2, b.beak);
+  p(hx + r - 3, hy + 4, 2, 1, dark(b.beak));
+  drawShutEye(p, hx, hy, id !== 'robin');
+}
+
+const asleepFacing = cached((id: BirdId, breath: 0 | 1): Sprite =>
+  makeSprite(BIRD_W, BIRD_H, (p) => {
+    // Nothing goes below the ground, so it lies flat on it.
+    drawAsleep((x, y, w, h, c) => y < GROUND && p(x + 5, y + 2, w, Math.min(h, GROUND - y), c), id, breath);
+  }, { ax: 23, ay: 38 }));
+
+/**
+ * A sleeping bird. `side` is where to find its face, so that a neighbour on the other side hides
+ * no more than its back. Only a peacock looks away from its own train. `breath` is 1 when it has breathed in.
+ */
+export const asleepSprite = cached((id: BirdId, breath: 0 | 1, side: 'left' | 'right'): Sprite => {
+  const s = asleepFacing(id, breath);
+  const turned = BUILDS[id].neck > 1 && id !== 'peacock';
+  return (side === 'left') !== turned ? flipped(s) : s;
+});
+
 /** A bird with someone on it: what goes behind the rider, and what goes in front. */
 export const mountSprites = cached((id: BirdId, pose: BirdPose, dir: Dir): { behind: Sprite; front: Sprite | null } => {
   if (dir === 'left' || dir === 'right') return { behind: birdSprite(id, pose, dir), front: null };

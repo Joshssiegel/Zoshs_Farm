@@ -15,7 +15,7 @@ A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little va
 - **People** with a **!** have a quest. **✓** means you can finish it.
 - **Home:** gather wood and stone, then use the workbench by the tent: cabin, cottage, farmhouse. Furniture goes wherever you tap, indoors or in the yard.
 - **Fishing:** face any water. The pond, the river and shore, and the frost lake have different fish, and the odds change at night.
-- **Birds:** walk up to one and offer a fish. Hold to reach out, and let go when it looks at you. Every bird loves one kind of fish, likes a few and dislikes one, which changes the chance it stays. A bird that eats a fish it does not dislike and leaves is 8% more likely to stay next time. Rarer birds are faster to ride. You can name a bird when you befriend it. One comes along with you and the rest live in your yard: walk up to one there to swap or rename it, or use Birds in the journal.
+- **Birds:** walk up to one and offer a fish. Hold to reach out, and let go when it looks at you. Every bird loves one kind of fish, likes a few and dislikes one, which changes the chance it stays. A bird that eats a fish it does not dislike and leaves is 8% more likely to stay next time. Rarer birds are faster to ride. You can name a bird when you befriend it. One comes along with you and the rest live in your yard: walk up to one there to swap or rename it, or use Birds in the journal. At dusk they waddle over to the house and sleep there in a heap till morning, all but the owl and the swan.
 - **Grumps** wobble before they pounce, so step aside. If you run out of hearts you wake up at home with everything you had.
 - **Sit** on a town bench, a sofa or a chair. Benches and sofas have room for two. Walking gets you up.
 - A day lasts 12 minutes. Sleep in your bed to skip to morning, or nap until evening.
@@ -183,7 +183,7 @@ To try it locally: `npm run build`, then `npm run dev:farms`, and open http://lo
 
 **A fish** (existing mini-game): add it to `FishId` and `FISH` in `src/logic/fish.ts`, with `odds` for each water it lives in (each water adds up to 100 by day and by night, in rarity order), and its colour and drawing to `src/scenes/fishSprites.ts`. Give some bird a taste for it: a test expects every fish to be some bird's favourite.
 
-**A bird:** add it to `BirdId` and `BIRDS` in `src/logic/birds.ts` (rarity, speed, where, when, tastes) and to `BUILDS` and `SEAT` in `src/art/birds.ts`.
+**A bird:** add it to `BirdId` and `BIRDS` in `src/logic/birds.ts` (rarity, speed, where, when, tastes) and to `BUILDS` and `SEAT` in `src/art/birds.ts`, and give it a place in `BED_ORDER` in `src/scenes/yardBirds.ts`.
 
 **Furniture:** `FURNITURE` in `src/logic/items.ts` and its drawing in `src/art/things.ts`, then a recipe in `src/logic/crafting.ts` or a shop's `stock` in `src/logic/townsfolk.ts`.
 
