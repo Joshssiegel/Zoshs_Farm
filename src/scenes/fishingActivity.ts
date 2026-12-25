@@ -24,6 +24,8 @@ export function startFishing(stage: Stage, water: Water): Activity {
     if (changed) {
       hud.say(fishing.phase === 'idle' ? `${WATER_NAMES[water]}. Tap the water to cast.` : phaseMessage(fishing));
       hud.allowCollection(isBetweenRounds(fishing.phase));
+      // A bite waits for you, but a mini-game would be lost while you type.
+      hud.allowChat(fishing.phase !== 'minigame');
       if (fishing.phase === 'caught') showCatch(fishing);
       else card.hide();
     } else if (fishing.phase === 'minigame' && events.length > 0) {
@@ -50,6 +52,7 @@ export function startFishing(stage: Stage, water: Water): Activity {
 
   hud.showAngler(myself(session));
   hud.allowCollection(true);
+  hud.allowChat(true);
   hud.say(`${WATER_NAMES[water]}. Tap the water to cast.`);
 
   return {

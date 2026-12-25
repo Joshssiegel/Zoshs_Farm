@@ -24,7 +24,7 @@ A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little va
 Tap the **friends** button (F) and choose **Open my farm to friends**. That puts a copy of your farm online and gives you a link to send. Whoever opens it picks a name and a look, and can come back whenever they like, whether you are there or not.
 
 - **Shared:** the house, yard, trees, grumps, clock and festival. **Your own:** bag, coins, birds, quests and level.
-- Walk up to a friend and press **Hi!** to hug or give them something. The speech button (T) is for waving and talking.
+- Walk up to a friend and press **Hi!** to hug or give them something. The speech button (T) is for waving and talking. It is there while you fish too, except in the middle of landing one.
 - Everyone who bops a grump gets its thanks. The night skips once everyone there is in bed.
 - **My link** (in the friends window) opens the farm as you on your other devices. On an iPhone the home screen app counts as another device: choose *Join a friend's farm* there and paste it.
 - Anyone with the invite link can come in, build and move furniture, so only send it to people you trust. Up to eight can be there at once.

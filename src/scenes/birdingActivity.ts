@@ -28,6 +28,7 @@ export function startBirding(stage: Stage, birdId: number, kind: BirdId, chooseF
 
   hud.showTitle(`${bird.name} · ${bird.rarity}`);
   hud.allowCollection(null);
+  hud.allowChat(null);
   hud.say('What will you offer it?');
 
   const begin = (fish: FishId) => {

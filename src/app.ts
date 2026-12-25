@@ -25,6 +25,7 @@ import { addPlayer, type SaveData, type Settings } from './state/save';
 import type { SaveSlot } from './state/saveSlot';
 import { namePages } from './ui/birds';
 import { createDecorator } from './ui/decorate';
+import { createChatter } from './ui/chatter';
 import { element, setText } from './ui/dom';
 import { friendsPages, givePages, sharePages } from './ui/friends';
 import { createGreeter } from './ui/greet';
@@ -89,6 +90,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   const decorator = createDecorator(() => session, settled);
   const card = createCard();
   const tags = createTags(layout.toScreen);
+  const chatter = createChatter();
   const greeter = createGreeter({
     emote: (emote) => session.send({ type: 'emote', emote }),
     say: (text) => session.send({ type: 'say', text }),
@@ -113,6 +115,10 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     mute: () => changeSettings({ muted: !save.settings.muted }),
     fish: () => journal(TABS.fish),
     leave: () => leaveActivity(),
+    chat: () => {
+      if (activity && farm && !changing && !panel.open) greeter.show();
+    },
+    shared: () => farm !== null,
   });
   const worldHud = createWorldHud({
     act(down) {
@@ -128,7 +134,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   });
 
   quietSurface(surface);
-  const presses = bindPresses(surface, () => activity !== null && !changing && !panel.open, () => activity?.press());
+  const presses = bindPresses(surface, () => activity !== null && !changing && !panel.open && !greeter.open, () => activity?.press());
   const walking = bindWalking(surface, element('stick'), walkable, {
     tap(x, y) {
       if (!decorator.open) act();
@@ -324,6 +330,8 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     if (!activity || changing) return;
     through(() => {
       panel.close(true);
+      greeter.close();
+      chatter.clear();
       activity?.close();
       activity = null;
       layout.show('world');
@@ -420,8 +428,13 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     else if (e.type === 'cheered' && outside) {
       view.effects.puff(e.x, e.y - 8);
       view.effects.hearts(e.x, e.y - 14);
-    } else if (e.type === 'emote') view.emote(e.player, e.emote);
-    else if (e.type === 'said') tags.say(e.player, e.text);
+    } else if (e.type === 'emote') {
+      if (activity) chatter.emote(nameOf(e.player), e.emote, e.player === session.me);
+      else view.emote(e.player, e.emote);
+    } else if (e.type === 'said') {
+      if (activity) chatter.say(nameOf(e.player), e.text, e.player === session.me);
+      else tags.say(e.player, e.text);
+    }
     else if ((e.type === 'hug' || e.type === 'slept') && near) view.effects.hearts(who.x, who.y - 30);
   }
 
@@ -432,7 +445,6 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     else if (e.type === 'abed') worldHud.toast(`${nameOf(e.player)} is in bed. Sleep too, and it will be ${e.until}.`);
     else if (e.type === 'built') worldHud.toast(`${nameOf(e.player)} built the ${HOME_TIERS[e.tier]!.name.toLowerCase()}!`);
     else if (e.type === 'befriended' && e.first) worldHud.toast(`${nameOf(e.player)} befriended the ${BIRDS[e.bird].name}!`, birdImage(e.bird));
-    else if (e.type === 'said' && activity) worldHud.toast(`${nameOf(e.player)}: ${e.text}`);
     else if (e.type !== 'said' && e.type !== 'emote') return;
     sound.world([e]);
     panel.refresh();

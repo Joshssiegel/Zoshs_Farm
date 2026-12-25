@@ -20,10 +20,12 @@
         <div id="closeup">
           <div class="box" id="hud">
             <span id="stats"></span>
+            <button type="button" class="icon" id="closechat" hidden></button>
             <button type="button" class="icon" id="fish"></button>
             <button type="button" class="icon" id="mute"></button>
             <button type="button" class="icon" id="leave"></button>
           </div>
+          <div id="chatter" aria-live="polite"></div>
           <div id="choices"></div>
           <div class="box" id="msg" aria-live="polite"></div>
           <div class="box" id="card" hidden>
@@ -62,8 +64,9 @@
       </div>
       <div id="talk" class="box" role="dialog" aria-label="Conversation" hidden></div>
       <div id="shelf" class="box" hidden></div>
-      <form id="greet" class="box" aria-label="Say something" hidden></form>
     </div>
+    <!-- Over the world and the mini-games alike. -->
+    <form id="greet" class="box" aria-label="Say something" hidden></form>
     <div id="line" role="status" hidden></div>
     <div id="stick" hidden><div></div></div>
     <div id="fade"></div>
