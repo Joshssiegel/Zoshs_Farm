@@ -1,5 +1,5 @@
 import { isObject, readWorld } from '../state/save';
-import { changes, ownOf, PROTOCOL, record, shareOf, type FromHost, type Goodbye, type Known, type Spot } from '../session/wire';
+import { changes, ownOf, PROTOCOL, record, shareOf, type FromHost, type Goodbye, type Known, type Remark, type Spot } from '../session/wire';
 import { readCommand, type Command } from '../world/commands';
 import { speedOf, step, stockUp, type Order } from '../world/sim';
 import { fits } from '../world/space';
@@ -18,11 +18,17 @@ export interface FarmRecord {
   world: World;
   /** Each player's key, which lets their phones in as them. */
   keys: Record<string, PlayerId>;
+  /** The last things said, oldest first. */
+  said: Remark[];
+  /** The time of the last thing said before each player first came. They are not shown that, or anything earlier. */
+  since: Record<PlayerId, number>;
 }
 
 /** How many can be in a farm at once, and how many it will ever remember. */
 export const MAX_HERE = 8;
 export const MAX_MEMBERS = 40;
+/** How many remarks a farm remembers. */
+export const MAX_SAID = 100;
 /** Seconds between updates to the phones, at most. */
 const SEND_EVERY = 0.1;
 const CLOCK_EVERY = 4;
@@ -61,23 +67,27 @@ export function foundFarm(raw: unknown, key: string): FarmRecord | null {
   const me = Object.hasOwn(world.players, raw.me) ? world.players[raw.me]! : null;
   if (!me) return null;
   world.players = { p1: { ...me, id: 'p1' } };
-  return { version: 1, name: me.name, world, keys: { [key]: 'p1' } };
+  return { version: 1, name: me.name, world, keys: { [key]: 'p1' }, said: [], since: {} };
 }
 
 export function readFarm(raw: unknown): FarmRecord | null {
   if (!isObject(raw) || raw.version !== 1 || !isObject(raw.world) || !isObject(raw.keys)) return null;
   const world = readWorld(raw.world);
   const keys = Object.fromEntries(Object.entries(raw.keys).filter(([, id]) => typeof id === 'string' && Object.hasOwn(world.players, id))) as FarmRecord['keys'];
-  return { version: 1, name: typeof raw.name === 'string' ? raw.name : 'Zosh', world, keys };
+  // Farms from before there was a history have neither of these.
+  const said = (Array.isArray(raw.said) ? raw.said : []).filter((r): r is Remark => isObject(r) && typeof r.from === 'string' && typeof r.name === 'string' && typeof r.text === 'string' && Number.isFinite(r.at));
+  const since = Object.fromEntries(Object.entries(isObject(raw.since) ? raw.since : {}).filter(([, at]) => Number.isFinite(at))) as FarmRecord['since'];
+  return { version: 1, name: typeof raw.name === 'string' ? raw.name : 'Zosh', world, keys, said, since };
 }
 
 /**
  * The host of one shared farm. It knows nothing about Cloudflare: something else hands it text from
  * phones and calls `tick`. Only people who are here are in the world, so nobody is chased, or kept
- * from sleeping, while they are away. Time stands still when everyone has gone.
+ * from sleeping, while they are away. Time stands still when everyone has gone. `now` is the real time.
  */
-export function createRoom(farm: FarmRecord, newKey: () => string) {
-  const { world, keys } = farm;
+export function createRoom(farm: FarmRecord, newKey: () => string, now: () => number = Date.now) {
+  const { world, keys, since } = farm;
+  let { said } = farm;
   const away = new Map<PlayerId, Player>(Object.entries(world.players));
   world.players = {};
   const guests = new Map<Link, Guest>();
@@ -103,6 +113,10 @@ export function createRoom(farm: FarmRecord, newKey: () => string) {
     const happened = step(world, orders, dt, true);
     for (const { guest, player, map, x, y } of before) if (player.map !== map || player.x !== x || player.y !== y) guest.jump += 1;
     for (const e of happened) {
+      if (e.type === 'said') {
+        e.at = Math.max(now(), (said.at(-1)?.at ?? 0) + 1);
+        said = [...said, { from: e.player, name: world.players[e.player]!.name, text: e.text, at: e.at }].slice(-MAX_SAID);
+      }
       if (e.type === 'hurt') guestOf(e.player)!.reach += 40;
       if (e.type !== 'open' && e.type !== 'swing' && e.type !== 'denied') changed = true;
     }
@@ -113,9 +127,9 @@ export function createRoom(farm: FarmRecord, newKey: () => string) {
   const flush = () => {
     sinceSend = 0;
     const shared = share();
-    const now = record(shared);
-    let patch = known && changes(known, shared, now);
-    known = now;
+    const latest = record(shared);
+    let patch = known && changes(known, shared, latest);
+    known = latest;
     if (sinceClock >= CLOCK_EVERY || Math.abs(world.clock - clockSent) > 30) {
       patch = { ...patch, clock: world.clock };
       sinceClock = 0;
@@ -174,6 +188,7 @@ export function createRoom(farm: FarmRecord, newKey: () => string) {
       away.set(id, createPlayer(id, name || 'Friend', LOOK_IDS.find((l) => l === hello.look) ?? 'berry'));
       key = newKey();
       keys[key] = id;
+      since[id] = said.at(-1)?.at ?? 0;
     }
     const id = keys[key]!;
     const player = away.get(id)!;
@@ -193,7 +208,7 @@ export function createRoom(farm: FarmRecord, newKey: () => string) {
     const own = ownOf(player);
     const guest: Guest = { id, link, jump: 0, told: 0, moving: false, reach: 100, quiet: 0, talk: TALK_BURST, own: JSON.stringify(own) };
     guests.set(link, guest);
-    tell(link, { t: 'hi', me: id, key, farm: farm.name, clock: world.clock, shared: share(), own, spot: spotOf(guest) });
+    tell(link, { t: 'hi', me: id, key, farm: farm.name, clock: world.clock, shared: share(), own, spot: spotOf(guest), said: said.filter((r) => r.at > (since[id] ?? 0)) });
     events.push({ player: id, type: 'arrived', name: player.name });
     changed = true;
     flush();
@@ -241,7 +256,7 @@ export function createRoom(farm: FarmRecord, newKey: () => string) {
       return was;
     },
     store(): FarmRecord {
-      return { version: 1, name: farm.name, keys, world: { ...world, players: { ...Object.fromEntries(away), ...world.players }, foes: [], wild: [] } };
+      return { version: 1, name: farm.name, keys, said, since, world: { ...world, players: { ...Object.fromEntries(away), ...world.players }, foes: [], wild: [] } };
     },
     names: () => Object.values(world.players).map((p) => p.name),
 

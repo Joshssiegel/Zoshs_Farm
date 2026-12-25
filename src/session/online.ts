@@ -6,7 +6,7 @@ import { stepPlayer } from '../world/sim';
 import { createPlayer, createWorld, type Player, type WorldEvent } from '../world/state';
 import { targetFor } from '../world/targets';
 import type { Session } from './session';
-import { PROTOCOL, type FromHost, type Goodbye, type Patch, type Shared, type Spot, type ToHost } from './wire';
+import { PROTOCOL, type FromHost, type Goodbye, type Patch, type Remark, type Shared, type Spot, type ToHost } from './wire';
 
 /** The line to the host. `connect` opens one and reports what comes back. */
 export interface Line {
@@ -20,6 +20,8 @@ export type LineState = 'joining' | 'live' | 'lost' | 'resting' | 'over';
 
 export interface OnlineSession extends Session {
   readonly state: LineState;
+  /** What has been said lately, oldest first, even while this phone was away. A new list whenever it changes. */
+  readonly said: readonly Remark[];
   /** Hangs up, for when nobody is looking, and calls again. */
   rest(): void;
   wake(): void;
@@ -74,7 +76,8 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
   let sinceSent = 0;
   let reported = '';
   let events: WorldEvent[] = [];
-  /** Fish landed while the line was down. */
+  let said: readonly Remark[] = [];
+  /** Fish landed, and things said, while the line was down. */
   let waiting: Command[] = [];
   const glides = new Map<string, Glide>();
 
@@ -193,6 +196,7 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
       world.clock = message.clock;
       start(message.shared);
       stand(message.spot);
+      said = message.said ?? [];
       const first = key !== message.key || state === 'joining';
       key = message.key;
       state = 'live';
@@ -209,6 +213,7 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
     if (message.spot) stand(message.spot);
     for (const event of message.events ?? []) {
       notice(event);
+      if (event.type === 'said' && event.at !== undefined) said = [...said, { from: event.player, name: world.players[event.player]?.name ?? 'Someone', text: event.text, at: event.at }].slice(-100);
       events.push(event);
     }
   };
@@ -262,6 +267,9 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
     get state() {
       return state;
     },
+    get said() {
+      return said;
+    },
     world,
     send(command) {
       const player = self();
@@ -271,7 +279,7 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
       }
       if (command.type === 'busy') player.busy = command.on;
       if (state !== 'live') {
-        if (command.type === 'landFish') waiting.push(command);
+        if (command.type === 'landFish' || command.type === 'say') waiting.push(command);
         return;
       }
       if (command.type === 'act') {

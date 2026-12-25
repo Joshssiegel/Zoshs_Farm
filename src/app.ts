@@ -19,7 +19,8 @@ import { createWorldView } from './scenes/worldView';
 import { askAbout, lineTo, shareFarm } from './session/host';
 import { createOnlineSession, type OnlineOptions, type OnlineSession } from './session/online';
 import { createLocalSession, myself, type Session } from './session/session';
-import type { Goodbye } from './session/wire';
+import { createUnread } from './session/remarks';
+import type { Goodbye, Remark } from './session/wire';
 import { readCode, type FarmList, type Membership } from './state/farms';
 import { addPlayer, type SaveData, type Settings } from './state/save';
 import type { SaveSlot } from './state/saveSlot';
@@ -39,7 +40,7 @@ import { createWorldHud } from './ui/worldHud';
 import { questView } from './world/act';
 import { inRect, mapNodeKind, TILE, waterAt, YARD } from './world/map';
 import { facing, targetFor } from './world/targets';
-import { birdName, buddyLook, createPlayer, createWorld, type LookId, type PlayerId, type Target, type WorldEvent } from './world/state';
+import { birdName, buddyLook, createPlayer, createWorld, type LookId, type Player, type PlayerId, type Target, type WorldEvent } from './world/state';
 
 /** Seconds between saves while things are happening, and when nothing much is. */
 const SAVE_SOON = 1.5;
@@ -69,6 +70,9 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   /** The shared farm being played, or being travelled to. */
   let online: OnlineSession | null = null;
   let farm: Membership | null = null;
+  /** What friends said that has not been on this screen, and the list it was last counted from. */
+  let unread = createUnread();
+  let counted: readonly Remark[] | null = null;
   let dozing = false;
   let touchedAt = Date.now();
   let playing = false;
@@ -116,7 +120,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     fish: () => journal(TABS.fish),
     leave: () => leaveActivity(),
     chat: () => {
-      if (activity && farm && !changing && !panel.open) greeter.show();
+      if (activity && !changing && !panel.open) openChat();
     },
     shared: () => farm !== null,
   });
@@ -162,8 +166,46 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       else if (canPlace()) decorator.start();
     } else if (s === 'friends') friends();
     else if (s === 'chat') {
-      if (farm) greeter.show();
+      openChat();
     } else journal(s === 'map' ? TABS.map : TABS.quests);
+  }
+
+  function openChat(): void {
+    if (!farm || !online) return;
+    greeter.show(online.said, online.me, unread.missed(online.said, online.me));
+    unread.catchUp(online.said);
+    counted = null;
+  }
+
+  /** Whether something said by `who` can be read as it is said: over their head, or over the pond. */
+  function onScreen(who: Player | undefined): boolean {
+    if (greeter.open) return true;
+    if (panel.open || changing || !who) return false;
+    // In the middle of landing a fish or holding out a hand, nobody is reading.
+    if (activity) return hud.canChat;
+    const at = layout.toScreen(who.x - view.camera.x, who.y - view.camera.y);
+    return who.map === myself(session).map && at.x > 0 && at.y > 60 && at.x < window.innerWidth && at.y < window.innerHeight;
+  }
+
+  /** Keeps the number on the chat buttons right, and remembers what has been read. */
+  function countMissed(): void {
+    if (!farm || !online || online.said === counted) return;
+    if (greeter.open && counted !== null) {
+      greeter.show(online.said, online.me, []);
+      unread.catchUp(online.said);
+    }
+    counted = online.said;
+    const missed = unread.missed(counted, online.me).length;
+    if (missed === 0) unread.catchUp(counted);
+    for (const id of ['chat', 'closechat']) {
+      const b = element(id);
+      if (missed > 0) b.dataset.missed = missed > 9 ? '9+' : String(missed);
+      else delete b.dataset.missed;
+      b.setAttribute('aria-label', missed > 0 ? `Say something, ${missed} missed` : 'Say something');
+    }
+    if (unread.read === (farm.read ?? 0)) return;
+    farm = { ...farm, read: unread.read };
+    farms.add(farm);
   }
 
   function friends(): void {
@@ -204,7 +246,9 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       connect: lineTo(code),
       hello,
       joined(info) {
-        farm = { code, ...info };
+        farm = { ...farms.find(code), code, ...info };
+        unread = createUnread(farm.read);
+        counted = null;
         farms.add(farm);
         history.replaceState(null, '', location.pathname + location.search);
         session = going;
@@ -432,6 +476,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if (activity) chatter.emote(nameOf(e.player), e.emote, e.player === session.me);
       else view.emote(e.player, e.emote);
     } else if (e.type === 'said') {
+      if (e.at !== undefined && onScreen(who)) unread.saw(e.at);
       if (activity) chatter.say(nameOf(e.player), e.text, e.player === session.me);
       else tags.say(e.player, e.text);
     }
@@ -615,7 +660,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   /** A link for one of your own devices: remembers the farm, then offers to go there. */
   function adopt(code: string, key: string): void {
     void askAbout(code).then((found) => {
-      if (found && found !== 'missing') farms.add({ code, key, farm: found.farm });
+      if (found && found !== 'missing') farms.add({ ...farms.find(code), code, key, farm: found.farm });
       title.home(found === null ? 'Could not reach the farm. Are you online?' : found === 'missing' ? 'There is no farm with that code.' : '');
     });
   }
@@ -660,6 +705,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if ((actHeld || walking.acting()) && myself(session).swing === 0 && (target?.type === 'foe' || target?.type === 'node')) act();
 
       hear(session.tick(dt));
+      countMissed();
       activity?.update(Math.min(dt, 0.1));
       target = targetFor(session.world, myself(session)) ?? (playing ? view.friendNear(myself(session)) : null);
       if (!activity) worldHud.show(session.world, myself(session), decorator.open ? null : target, canPlace() && !decorator.open, farm !== null);

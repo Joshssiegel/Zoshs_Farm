@@ -148,7 +148,8 @@ export type WorldEvent = { player: PlayerId } & (
   | { type: 'abed'; until: 'morning' | 'evening' }
   | { type: 'slept' }
   | { type: 'emote'; emote: Emote }
-  | { type: 'said'; text: string }
+  /** The host of a shared farm adds when, in its own milliseconds. No two remarks share one. */
+  | { type: 'said'; text: string; at?: number }
   | { type: 'hug'; with: PlayerId }
   | { type: 'gave'; to: PlayerId; item: ItemId | 'coins'; count: number }
   | { type: 'gift'; from: PlayerId; item: ItemId | 'coins'; count: number }

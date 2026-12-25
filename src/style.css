@@ -133,6 +133,18 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
 }
 #greet .faces { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
 #greet .faces button { flex: 1; background: #fff6dc; color: var(--ink); border-color: var(--line); }
+#greet .past { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-height: min(34vh, 260px); margin-bottom: 8px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#greet .past > * { flex: none; }
+#greet .past p { box-sizing: border-box; max-width: 88%; padding: 4px 9px; background: #fffaf0; border: 2px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+#greet .past .mine { align-self: flex-end; background: #d3f0c8; }
+#greet .past strong { color: #a9483f; }
+#greet .past small { font-weight: 500; font-size: 11px; opacity: 0.7; white-space: nowrap; }
+#greet .past .empty { align-self: center; padding: 4px; }
+#greet .missed { align-self: stretch; display: flex; align-items: center; gap: 8px; color: #c4574f; font-size: 12px; }
+#greet .missed::before, #greet .missed::after { content: ''; flex: 1; border-top: 2px solid #c4574f; }
+/* How many remarks were missed. */
+#chat, #closechat { position: relative; }
+#chat[data-missed]::after, #closechat[data-missed]::after { content: attr(data-missed); position: absolute; top: -8px; right: -8px; min-width: 20px; box-sizing: border-box; padding: 1px 4px; background: #e5484d; color: #fff; border: 2px solid #fff6dc; border-radius: 11px; font-size: 12px; line-height: 14px; text-align: center; }
 #greet .line { display: flex; gap: 8px; }
 #greet input { flex: 1; min-width: 0; width: auto; text-align: left; }
 #line { position: absolute; left: 50%; top: calc(8px + var(--top)); transform: translateX(-50%); padding: 6px 14px; background: #ffd166; border: 2px solid var(--edge); z-index: 1; }
@@ -184,6 +196,7 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
   #act { width: 74px; height: 74px; }
   #ride { width: 54px; height: 54px; }
   .face { display: none; }
+  #greet .past { max-height: 26vh; }
 }
 @media (prefers-reduced-motion: reduce) {
   .toast, .you { animation: none; }

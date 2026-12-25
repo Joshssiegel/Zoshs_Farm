@@ -6,6 +6,8 @@ export interface Membership {
   key: string;
   /** Whose farm it is. */
   farm: string;
+  /** The time of the last thing said there that this device has shown. */
+  read?: number;
 }
 
 export const FARMS_KEY = 'zoshsFarm.farms';

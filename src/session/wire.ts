@@ -41,6 +41,15 @@ export type Patch = { clock?: number; home?: World['home']; festival?: boolean }
 const OWN = ['name', 'look', 'hearts', 'coins', 'xp', 'caught', 'bag', 'tools', 'birds', 'meals', 'tastes', 'companion', 'birdNames', 'riding', 'quests', 'shooed', 'chats', 'abed'] as const;
 export type Own = Pick<Player, (typeof OWN)[number]>;
 
+/** Something said, as the farm remembers it. The name is the one they had then. */
+export interface Remark {
+  from: PlayerId;
+  name: string;
+  text: string;
+  /** Milliseconds, by the host's clock. No two are the same. */
+  at: number;
+}
+
 /** Where the host has put you. `jump` counts the times it has, so reports from before one are ignored. */
 export interface Spot {
   jump: number;
@@ -60,7 +69,7 @@ export type ToHost =
 export type Goodbye = 'elsewhere' | 'full' | 'unknown' | 'old' | 'broken';
 
 export type FromHost =
-  | { t: 'hi'; me: PlayerId; key: string; farm: string; clock: number; shared: Shared; own: Own; spot: Spot }
+  | { t: 'hi'; me: PlayerId; key: string; farm: string; clock: number; shared: Shared; own: Own; spot: Spot; said?: Remark[] }
   | { t: 'now'; patch?: Patch; own?: Own; spot?: Spot; events?: WorldEvent[] }
   | { t: 'bye'; why: Goodbye };
 

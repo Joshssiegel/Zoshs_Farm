@@ -29,6 +29,10 @@ export function createHud(on: { mute(): void; fish(): void; leave(): void; chat(
       chat.hidden = allowed === null || !on.shared();
       chat.disabled = !allowed;
     },
+    /** Whether there is a moment to read and answer. */
+    get canChat() {
+      return !chat.hidden && !chat.disabled;
+    },
     showAngler: (angler: Angler) => setText(stats, `Lv ${levelFor(angler.xp)} · ${totalCatches(angler)} fish`),
     showTitle: (text: string) => setText(stats, text),
     showMuted: (muted: boolean) => setIcon(mute, muted ? 'muted' : 'sound', muted ? 'Unmute' : 'Mute'),

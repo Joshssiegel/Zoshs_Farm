@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOME_TIERS } from '../src/logic/crafting';
-import { createRoom, foundFarm, readFarm, type FarmRecord, type Link } from '../src/server/room';
+import { createRoom, foundFarm, MAX_SAID, readFarm, type FarmRecord, type Link } from '../src/server/room';
+import { createUnread } from '../src/session/remarks';
 import { createOnlineSession, type OnlineSession } from '../src/session/online';
 import { PROTOCOL, type Goodbye } from '../src/session/wire';
 import { defaultSave, addPlayer } from '../src/state/save';
@@ -229,11 +230,13 @@ describe('a shared farm', () => {
     expect(sam.session.state).toBe('lost');
     expect(josh.session.world.players[sam.session.me]).toBeUndefined();
     sam.session.send({ type: 'landFish', fish: 'puff' });
+    sam.session.send({ type: 'say', text: 'hold on' });
     setOnline(true);
     run(10);
     expect(sam.session.state).toBe('live');
     expect(own(sam)).toMatchObject({ name: 'Sam', bag: { puff: 1 } });
     expect(seen(josh, sam).name).toBe('Sam');
+    expect(josh.session.said.map((r) => r.text)).toEqual(['hold on']);
   });
 
   it('gives way to the same person on another phone', () => {
@@ -254,6 +257,65 @@ describe('a shared farm', () => {
     expect(own(josh)).toMatchObject({ birdNames: { owl: 'Biscuit' }, companion: 'owl' });
     expect(seen(sam, josh)).toMatchObject({ birdNames: { owl: 'Biscuit' }, companion: 'owl', birds: { owl: 1, duck: 1 } });
     expect(readFarm(JSON.parse(JSON.stringify(room.store())))!.world.players.p1!.birdNames).toEqual({ owl: 'Biscuit' });
+  });
+
+  it('remembers what was said for someone who was away', () => {
+    const { room, josh, sam, phone, run } = valley();
+    const say = (p: typeof josh, text: string) => {
+      p.session.send({ type: 'say', text });
+      run(0.3);
+    };
+    const texts = (p: typeof josh) => p.session.said.map((r) => `${r.name}: ${r.text}`);
+    say(josh, 'hello');
+    say(sam, 'hi!');
+    expect(texts(josh)).toEqual(['Josh: hello', 'Sam: hi!']);
+    expect(texts(sam)).toEqual(texts(josh));
+    const read = sam.session.said.at(-1)!.at;
+
+    const { key } = sam;
+    sam.session.close();
+    run(0.3);
+    say(josh, 'dinner?');
+    say(josh, 'I made soup');
+    const back = phone({ key });
+    run(0.6);
+    expect(texts(back)).toEqual(['Josh: hello', 'Sam: hi!', 'Josh: dinner?', 'Josh: I made soup']);
+    expect(createUnread(read).missed(back.session.said, back.session.me).map((r) => r.text)).toEqual(['dinner?', 'I made soup']);
+
+    const stored = readFarm(JSON.parse(JSON.stringify(room.store())))!;
+    expect(stored.said.map((r) => r.text)).toEqual(['hello', 'hi!', 'dinner?', 'I made soup']);
+  });
+
+  it('does not show a newcomer what was said before they came', () => {
+    const { josh, phone, run } = valley();
+    josh.session.send({ type: 'say', text: 'our secret' });
+    run(0.3);
+    const late = phone({ name: 'Late', look: 'sky' });
+    run(0.6);
+    expect(late.session.said).toEqual([]);
+    josh.session.send({ type: 'say', text: 'welcome!' });
+    run(0.3);
+    expect(late.session.said.map((r) => r.text)).toEqual(['welcome!']);
+  });
+
+  it('forgets the oldest remarks, and never stamps two alike', () => {
+    const { room, josh, run } = valley();
+    for (let i = 0; i < MAX_SAID + 20; i++) {
+      josh.session.send({ type: 'say', text: `n${i}` });
+      if (i % 10 === 9) run(0.5);
+    }
+    run(0.3);
+    const { said } = room.store();
+    expect(said).toHaveLength(MAX_SAID);
+    expect(said.at(-1)!.text).toBe(`n${MAX_SAID + 19}`);
+    expect(new Set(said.map((r) => r.at)).size).toBe(MAX_SAID);
+    expect(josh.session.said).toEqual(said);
+  });
+
+  it('opens a farm stored before there was a history', () => {
+    const { room } = valley();
+    const { said: _said, since: _since, ...old } = JSON.parse(JSON.stringify(room.store()));
+    expect(readFarm(old)).toMatchObject({ said: [], since: {}, name: 'Josh' });
   });
 
   it('keeps everyone and everything when stored, whoever is there', () => {
