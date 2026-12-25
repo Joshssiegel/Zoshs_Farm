@@ -4,7 +4,7 @@ import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
 import { hugArmSprite, hugSprite, personSprite, seatedSprite, type LOOKS, type Step } from '../art/people';
-import { newCanvas, type Sprite } from '../art/sprite';
+import type { Sprite } from '../art/sprite';
 import { bedSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
@@ -18,6 +18,7 @@ import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
 import { createEffects, drawHeart, drawText } from './effects';
+import { createLamplight } from './lamplight';
 import { canvasPaint, line, type Paint } from './pixels';
 
 /** What the player is holding over the ground while decorating. */
@@ -34,7 +35,7 @@ interface Thing {
   draw(): void;
 }
 
-interface Glow {
+export interface Glow {
   x: number;
   y: number;
   r: number;
@@ -62,24 +63,6 @@ interface YardBird {
   rest: number;
 }
 const YARD_BIRDS = 14;
-
-const glowSprites = new Map<string, HTMLCanvasElement>();
-/** Rings of light, stepped so they stay pixel art. */
-function glow(radius: number, color = '255, 255, 255'): HTMLCanvasElement {
-  let canvas = glowSprites.get(color + radius);
-  if (canvas) return canvas;
-  canvas = newCanvas(radius * 2 + 1, radius * 2 + 1);
-  const p = canvasPaint(canvas.getContext('2d')!);
-  for (const [k, alpha] of [[1, 0.3], [0.78, 0.38], [0.55, 0.5], [0.32, 0.65]] as const) {
-    const r = Math.round(radius * k);
-    for (let dy = -r; dy <= r; dy++) {
-      const half = Math.round(Math.sqrt(r * r - dy * dy));
-      p(radius - half, radius + dy, half * 2 + 1, 1, `rgba(${color}, ${alpha})`);
-    }
-  }
-  glowSprites.set(color + radius, canvas);
-  return canvas;
-}
 
 const LAMP_LIKE: Partial<Record<PropKind, { dy: number; r: number }>> = {
   lamp: { dy: -31, r: 44 }, bigtree: { dy: -42, r: 62 }, stall: { dy: -20, r: 26 },
@@ -148,7 +131,7 @@ export function createWorldView() {
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let hugs: Hug[] = [];
-  let shade: HTMLCanvasElement | null = null;
+  const lamplight = createLamplight();
   let walk = 0;
   let snowing = 0;
   let camera = { x: 0, y: 0 };
@@ -638,37 +621,13 @@ export function createWorldView() {
       }
 
       function drawLight(): void {
-        if (map.id === 'house') {
-          // Always snug indoors.
-          if (dark > 0) {
-            ctx.fillStyle = `rgba(60, 30, 80, ${0.16 * dark})`;
-            ctx.fillRect(0, 0, w, h);
-          }
-          return;
-        }
         const minute = minuteOfDay(world.clock);
-        const dusk = Math.max(0, 1 - Math.abs(minute - 19 * 60) / 80, 1 - Math.abs(minute - 6 * 60) / 60);
+        const dusk = map.id === 'house' ? 0 : Math.max(0, 1 - Math.abs(minute - 19 * 60) / 80, 1 - Math.abs(minute - 6 * 60) / 60);
         if (dusk > 0) {
           ctx.fillStyle = `rgba(255, 130, 90, ${0.17 * dusk})`;
           ctx.fillRect(0, 0, w, h);
         }
-        if (dark <= 0) return;
-        if (!shade || shade.width !== w || shade.height !== h) shade = newCanvas(w, h);
-        const s = shade.getContext('2d')!;
-        s.globalCompositeOperation = 'source-over';
-        s.clearRect(0, 0, w, h);
-        s.fillStyle = `rgba(27, 24, 78, ${0.56 * dark})`;
-        s.fillRect(0, 0, w, h);
-        s.globalCompositeOperation = 'destination-out';
-        const lit = glows.filter((g) => g.x > cx - g.r && g.x < cx + w + g.r && g.y > cy - g.r && g.y < cy + h + g.r);
-        for (const g of lit) s.drawImage(glow(g.r), Math.round(g.x - cx) - g.r, Math.round(g.y - cy) - g.r);
-        ctx.drawImage(shade, 0, 0);
-        // Lamplight is warm.
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.2 * dark;
-        for (const g of lit) if (g.r > 10 && !g.cool) ctx.drawImage(glow(g.r, '255, 150, 50'), Math.round(g.x - cx) - g.r, Math.round(g.y - cy) - g.r);
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
+        lamplight(ctx, w, h, map, cx, cy, dark, glows);
       }
 
       function drawPointer(): void {
