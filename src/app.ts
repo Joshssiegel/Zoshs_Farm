@@ -105,6 +105,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     if (!playing || away || talk.open) return;
     panel.show('Journal', journalPages(session, {
       settings: () => save.settings,
+      shared: () => farm !== null,
       change: changeSettings,
       canPlace,
       choose: takeAlong,

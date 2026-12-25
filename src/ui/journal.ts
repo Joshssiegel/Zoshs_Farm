@@ -58,6 +58,8 @@ export interface JournalActions {
   /** Takes a bird along instead of the one that is. */
   choose(bird: BirdId): void;
   nameBird(bird: BirdId): void;
+  /** Whether this farm is one that lives online. */
+  shared(): boolean;
   /** Whether furniture can be put down where the player is. */
   canPlace(): boolean;
 }
@@ -132,8 +134,8 @@ export function journalPages(session: Session, on: JournalActions): Page[] {
       row(null, 'Sound', [muted ? 'Everything is quiet.' : 'Dings, bops and honks.'], [button(muted ? 'Turn on' : 'Mute', () => on.change({ muted: !muted }))]),
       row(null, 'Music', ['A little tune that makes itself up.'], [button(music ? 'Turn off' : 'Turn on', () => on.change({ music: !music }))]),
       row(null, 'On a phone', ['Drag anywhere to walk. Tap, or use the big button, to do things. Hold the button to keep going.']),
-      row(null, 'On a keyboard', ['WASD or arrows to walk, Space to do things, R to ride, J for this journal, M for the map, B to decorate.']),
-      row(null, 'Your farm', ['Saved on this device as you go.']),
+      row(null, 'On a keyboard', ['WASD or arrows to walk, Space to do things, R to ride, J for this journal, M for the map, B to decorate, F for friends, T to talk to them.']),
+      row(null, 'Your farm', [on.shared() ? 'Kept online as you go, for everyone who lives here.' : 'Saved on this device as you go.']),
     ];
   };
 

@@ -3,7 +3,7 @@ import { homeSprite } from '../art/buildings';
 import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
-import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, type LOOKS, type Step } from '../art/people';
+import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, sleepingSprite, type LOOKS, type Step } from '../art/people';
 import { newCanvas, type Sprite } from '../art/sprite';
 import { bedSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
@@ -523,6 +523,7 @@ export function createWorldView() {
         const { dir } = player;
         const { x, y } = spots.get(player.id)!;
         const seat = seatOf(world, player);
+        const inBed = player.abed !== null && player.map === 'house';
         const f = followerOf(world, player, dt);
         yard.delete(`${player.id}:${player.companion}`);
         if (f?.settled) things.push({ y: f.y, draw: () => {
@@ -537,7 +538,7 @@ export function createWorldView() {
         else if (player.abed) marks.push(() => {
           for (let i = 0; i < 3; i++) {
             const t = (now * 0.5 + i / 3) % 1;
-            drawText(ctx, 'z', Math.round(x - cx + 14 + t * 10 + Math.sin(t * 6) * 2), Math.round(head + 8 - t * 16), '#c9e6ff');
+            drawText(ctx, 'z', Math.round(x - cx + (inBed ? -6 : 14) + t * 10 + Math.sin(t * 6) * 2), Math.round(head + 8 - t * 16), '#c9e6ff');
           }
         });
         else if (player.busy && player !== me) marks.push(() => drawText(ctx, '...'.slice(0, 1 + (Math.floor(now * 2) % 3)), Math.round(x - cx) - 5, head, '#fff6dc'));
@@ -545,6 +546,10 @@ export function createWorldView() {
         if (player.safe > 0 && player.hearts > 0 && Math.floor(now * 12) % 2 && !player.busy && player.safe < 1.2) return;
         // `drawHug` draws them, and the bird they hopped off.
         if (hugs.some((g) => g.left === player.id || g.right === player.id)) return;
+        if (inBed) {
+          things.push({ y: y + 4, draw: () => stamp(sleepingSprite(player.look), x, y - 15) });
+          return;
+        }
         if (seat) {
           drawSitting(player, seat.kind, x, y);
           return;

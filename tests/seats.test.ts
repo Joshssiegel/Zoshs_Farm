@@ -112,6 +112,18 @@ describe('sitting down', () => {
   });
 });
 
+describe('being in bed with others about', () => {
+  it('shows everyone in the bed itself, side by side', () => {
+    const { world, people, run } = square(...[0, 1, 2].map(() => ({ map: 'house' as const, x: center(6), y: center(3), dir: 'right' as const })));
+    world.home.tier = 1;
+    run(0, [1, { type: 'sleep', until: 'morning' }]);
+    expect(seenAt(world, people[1]!)).toEqual({ x: center(7), y: 4 * 16 - 4 });
+    expect(seenAt(world, people[2]!)).toEqual({ x: center(6), y: center(3) });
+    run(0, [0, { type: 'sleep', until: 'morning' }]);
+    expect(seenAt(world, people[0]!).x - seenAt(world, people[1]!).x).toBe(8);
+  });
+});
+
 describe('seats of your own', () => {
   const yard = (placed: Omit<Placed, 'map'>[], ...changes: Partial<Player>[]) => {
     const made = square(...changes);

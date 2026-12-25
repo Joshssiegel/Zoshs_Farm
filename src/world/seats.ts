@@ -1,5 +1,5 @@
 import { FURNITURE, type FurnitureId } from '../logic/items';
-import { TILE, type MapId } from './map';
+import { bedAt, TILE, type MapId } from './map';
 import { mapOf } from './space';
 import { center, type Player, type World } from './state';
 
@@ -52,8 +52,14 @@ export function clearSeats(world: World): void {
   for (const p of Object.values(world.players)) if (p.seat && !seatOf(world, p)) p.seat = null;
 }
 
-/** Where the player is to be seen, in pixels: on their seat, or else where they stand. */
+/** Where the player is to be seen, in pixels: on their seat, in the bed, or else where they stand. */
 export function seenAt(world: World, player: Player): { x: number; y: number } {
+  if (player.abed && player.map === 'house') {
+    // They budge up away from the wall, in an order every screen agrees on.
+    const abed = Object.values(world.players).filter((p) => p.abed && p.map === 'house').map((p) => p.id).sort();
+    const bed = bedAt(world.home.tier);
+    return { x: center(bed.x) + (abed.length > 1 ? 2 - abed.indexOf(player.id) * 8 : 0), y: (bed.y + 2) * TILE - 4 };
+  }
   const seat = seatOf(world, player);
   if (!seat) return { x: player.x, y: player.y };
   return { x: center(seat.x + player.seat!.place), y: (seat.y + 1) * TILE - 1 };

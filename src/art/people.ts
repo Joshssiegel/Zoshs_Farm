@@ -89,7 +89,7 @@ function drawHat(p: Paint, look: Look, side: boolean, y: number): void {
 }
 
 /** Sitting is only drawn from the front, with `step` kicking one foot or the other. */
-type Pose = 'standing' | 'hugging' | 'sitting';
+type Pose = 'standing' | 'hugging' | 'sitting' | 'sleeping';
 
 function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: Step, pose: Pose = 'standing'): void {
   const hugging = pose === 'hugging';
@@ -190,10 +190,14 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
       p(4, h + 6, 2, 3, hair);
       p(16, h + 6, 2, 3, hairDark);
       p(8, h + 6, 2, 1, hair);
-      p(7, h + 8, 2, 3, '#33203f');
-      p(13, h + 8, 2, 3, '#33203f');
-      p(7, h + 8, 1, 1, '#fff');
-      p(13, h + 8, 1, 1, '#fff');
+      if (pose === 'sleeping') {
+        for (const x of [7, 13]) p(x, h + 10, 2, 1, '#33203f');
+      } else {
+        p(7, h + 8, 2, 3, '#33203f');
+        p(13, h + 8, 2, 3, '#33203f');
+        p(7, h + 8, 1, 1, '#fff');
+        p(13, h + 8, 1, 1, '#fff');
+      }
       p(5, h + 11, 2, 1, '#f0958f');
       p(15, h + 11, 2, 1, '#f0958f');
     } else {
@@ -293,6 +297,10 @@ export const sittingSprite = cached((who: keyof typeof LOOKS, kick: Step, lean: 
     // Row by row, so that the head goes over further than the shoulders and the lap stays put.
     for (let row = Math.round(y); row < Math.round(y + h); row++) p(x + 2 + (row < 17 ? lean * 2 : row < 21 ? lean : 0), row + 3, w, 1, c);
   }, LOOKS[who], 'down', kick, 'sitting'), { ax: 13, ay: 34 }));
+
+/** Fast asleep: all that shows above the blanket. */
+export const sleepingSprite = cached((who: keyof typeof LOOKS): Sprite =>
+  makeCrop(makeSprite(PERSON_W, PERSON_H, (p) => drawPerson((x, y, w, h, c) => p(x, y + 3, w, h, c), LOOKS[who], 'down', 0, 'sleeping'), { ax: 11 }), 22));
 
 /** Sitting on a bird, or a dock: the same person without legs. */
 export const seatedSprite = cached((who: keyof typeof LOOKS, dir: Dir): Sprite => {
