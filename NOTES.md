@@ -10,6 +10,9 @@
 - A phone in the background leaves after about 20 seconds, and one left untouched dozes off after 15 minutes, so forgotten tabs do not use up the free hours.
 - Shared farms are saved within 5 seconds of anything happening, so a deploy or a crash can cost a few seconds.
 - The fishing buddy wears whatever nobody present is wearing.
+- The mailbox holds notes on a shared farm (`src/world/mail.ts`). The host keeps them in the farm's record, beside the bags, and stores the farm before it says a note was left, so an item is always in exactly one bag or one note.
+- A phone makes up an id for each note and asks again after losing the line until it hears back; the host remembers the last few ids, so asking twice leaves it once. A letter counts as read when it is closed, not when it is opened, and only then does its item go into the bag.
+- A phone whose host does not send `mail` shows a plain mailbox with nothing to press. A host rolled back to before there was post would drop waiting notes, with what is in them, the next time it stores the farm.
 
 ### Checked
 - Unit tests over a pretend network with delay: walking, cheating, gifts, sleeping, grumps, birds, dropped lines, second devices, storage and nonsense messages.

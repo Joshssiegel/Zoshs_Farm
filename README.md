@@ -26,6 +26,7 @@ Tap the **friends** button (F) and choose **Open my farm to friends**. That puts
 
 - **Shared:** the house, yard, trees, grumps, clock and festival. **Your own:** bag, coins, birds, quests and level.
 - Walk up to a friend and press **Hi!** to hug or give them something. The speech button (T) is for waving and talking. It is there while you fish too, except in the middle of landing one. It also keeps the last 100 things said, including while you were away, and shows a number when you have missed some.
+- The mailbox by the front door is for notes: one line and, if you like, one thing from your bag, for anyone who lives on the farm, even while they are away. When its flag is up, there is one for you.
 - Everyone who bops a grump gets its thanks. The night skips once everyone there is in bed.
 - **My link** (in the friends window) opens the farm as you on your other devices. On an iPhone the home screen app counts as another device: choose *Join a friend's farm* there and paste it.
 - Anyone with the invite link can come in, build and move furniture, so only send it to people you trust. Up to eight can be there at once.

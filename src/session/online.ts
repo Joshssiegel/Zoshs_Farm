@@ -2,6 +2,7 @@ import { MAX_DT } from '../logic/fishing';
 import { MINUTES_PER_SECOND } from '../logic/clock';
 import { squareUp, steer, SWING_SECONDS } from '../world/act';
 import type { Command } from '../world/commands';
+import type { Mailbox } from '../world/mail';
 import { stepPlayer } from '../world/sim';
 import { createPlayer, createWorld, type Player, type WorldEvent } from '../world/state';
 import { targetFor } from '../world/targets';
@@ -64,7 +65,8 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
   const clock = options.now ?? (() => Date.now());
   const world = createWorld(1);
   let me = 'p1';
-  world.players[me] = createPlayer(me, '', 'pine');
+  // Until the host says what is in the mailbox, there is none to look in.
+  world.players[me] = { ...createPlayer(me, '', 'pine'), mail: null };
   let key = 'key' in options.hello ? options.hello.key : null;
   let state: LineState = 'joining';
   let line: Line | null = null;
@@ -79,6 +81,10 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
   let said: readonly Remark[] = [];
   /** Fish landed, and things said, while the line was down. */
   let waiting: Command[] = [];
+  /** A note that the host has not said it has, or will not have. Asked again after losing the line, until it does. */
+  let leaving: Extract<Command, { type: 'leaveNote' }> | null = null;
+  /** Letters put away that the host may not know of yet. */
+  const taken = new Set<string>();
   const glides = new Map<string, Glide>();
 
   const self = () => world.players[me]!;
@@ -152,6 +158,12 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
     }
   };
 
+  /** Takes in what the host says is in the mailbox, less what has just been put away here. */
+  const sortMail = (mail: Mailbox) => {
+    for (const id of taken) if (!mail.letters.some((l) => l.id === id)) taken.delete(id);
+    self().mail = { ...mail, letters: mail.letters.filter((l) => !taken.has(l.id)) };
+  };
+
   const stand = (spot: Spot) => {
     jump = spot.jump;
     Object.assign(self(), { map: spot.map, x: spot.x, y: spot.y, dir: spot.dir });
@@ -205,14 +217,25 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
       if (busy) say({ t: 'do', command: { type: 'busy', on: true } });
       for (const command of waiting) say({ t: 'do', command });
       waiting = [];
+      player.mail = null;
+      if (message.mail) sortMail(message.mail);
+      for (const id of taken) say({ t: 'do', command: { type: 'takeNote', id } });
+      if (leaving && message.mail) say({ t: 'do', command: leaving });
+      else if (leaving) {
+        // An older host would never answer.
+        events.push({ player: me, type: 'noteRefused', id: leaving.id, reason: 'The mailbox cannot take notes just now.' });
+        leaving = null;
+      }
       if (first) options.joined({ key, farm: message.farm });
       return;
     }
     if (message.patch) apply(message.patch);
     if (message.own) Object.assign(self(), message.own);
+    if (message.mail) sortMail(message.mail);
     if (message.spot) stand(message.spot);
     for (const event of message.events ?? []) {
       notice(event);
+      if ((event.type === 'noteLeft' || event.type === 'noteRefused') && event.id === leaving?.id) leaving = null;
       if (event.type === 'said' && event.at !== undefined) said = [...said, { from: event.player, name: world.players[event.player]?.name ?? 'Someone', text: event.text, at: event.at }].slice(-100);
       events.push(event);
     }
@@ -278,6 +301,13 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
         return;
       }
       if (command.type === 'busy') player.busy = command.on;
+      if (command.type === 'leaveNote') {
+        if (leaving) return;
+        leaving = command;
+      } else if (command.type === 'takeNote') {
+        taken.add(command.id);
+        if (player.mail) player.mail = { ...player.mail, letters: player.mail.letters.filter((l) => l.id !== command.id) };
+      }
       if (state !== 'live') {
         if (command.type === 'landFish' || command.type === 'say') waiting.push(command);
         return;

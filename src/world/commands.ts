@@ -37,7 +37,11 @@ export type Command =
   | { type: 'emote'; emote: Emote }
   | { type: 'say'; text: string }
   | { type: 'hug'; to: PlayerId }
-  | { type: 'give'; to: PlayerId; item: ItemId | 'coins'; count: number };
+  | { type: 'give'; to: PlayerId; item: ItemId | 'coins'; count: number }
+  /** Puts a note for a farm-mate in the mailbox. `id` is made up by the phone, so it can ask again after losing the line. */
+  | { type: 'leaveNote'; to: PlayerId; id: string; text: string; item: ItemId | null }
+  /** Puts a letter away after reading it. */
+  | { type: 'takeNote'; id: string };
 
 type Check = (value: unknown) => boolean;
 const text: Check = (v) => typeof v === 'string' && v.length <= 200;
@@ -48,6 +52,7 @@ const oneOf = (values: readonly string[]): Check => (v) => typeof v === 'string'
 const idFrom = (known: (id: string) => boolean): Check => (v) => typeof v === 'string' && known(v);
 const keyOf = (table: object): Check => idFrom((id) => Object.hasOwn(table, id));
 const item = idFrom(isItem);
+const noteId = idFrom((id) => /^[a-z0-9]{1,40}$/.test(id));
 
 /** What each command must carry. The compiler insists that none is left out. */
 const SHAPES: { [T in Command['type']]: Record<Exclude<keyof Extract<Command, { type: T }>, 'type'>, Check> } = {
@@ -77,6 +82,8 @@ const SHAPES: { [T in Command['type']]: Record<Exclude<keyof Extract<Command, { 
   say: { text },
   hug: { to: text },
   give: { to: text, item: (v) => v === 'coins' || item(v), count: whole },
+  leaveNote: { to: text, id: noteId, text, item: (v) => v === null || item(v) },
+  takeNote: { id: noteId },
 };
 
 /** Checks something that came over the network. Returns null unless it is a well-formed command. */

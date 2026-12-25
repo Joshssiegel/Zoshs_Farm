@@ -1,6 +1,7 @@
 import type { BirdId } from '../logic/birds';
 import type { FoeId } from '../logic/quests';
 import type { Command } from '../world/commands';
+import type { Mailbox } from '../world/mail';
 import type { MapId } from '../world/map';
 import type { Dir, Foe, LookId, Player, PlayerId, World, WorldEvent } from '../world/state';
 
@@ -68,9 +69,10 @@ export type ToHost =
 
 export type Goodbye = 'elsewhere' | 'full' | 'unknown' | 'old' | 'broken';
 
+/** `mail` is this player's own, told to nobody else. Hosts from before there was post never send it. */
 export type FromHost =
-  | { t: 'hi'; me: PlayerId; key: string; farm: string; clock: number; shared: Shared; own: Own; spot: Spot; said?: Remark[] }
-  | { t: 'now'; patch?: Patch; own?: Own; spot?: Spot; events?: WorldEvent[] }
+  | { t: 'hi'; me: PlayerId; key: string; farm: string; clock: number; shared: Shared; own: Own; spot: Spot; said?: Remark[]; mail?: Mailbox }
+  | { t: 'now'; patch?: Patch; own?: Own; spot?: Spot; events?: WorldEvent[]; mail?: Mailbox }
   | { t: 'bye'; why: Goodbye };
 
 const flag = (on: boolean): Flag => (on ? 1 : 0);

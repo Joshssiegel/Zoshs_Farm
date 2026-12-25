@@ -52,6 +52,7 @@ function worldNotes(event: WorldEvent): readonly Note[] {
     case 'questStarted':
       return [[523, 0], [784, 0.12]];
     case 'placed':
+    case 'noteLeft':
       return [[294, 0, 0.1, 'triangle']];
     case 'coins':
       return [[988, 0, 0.08], [1319, 0.07, 0.16]];

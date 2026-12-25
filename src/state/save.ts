@@ -93,6 +93,7 @@ function readPlayer(id: PlayerId, raw: Obj): Player {
     quests,
     shooed: tally(raw.shooed, within(FOE_NAMES)),
     chats: tally(raw.chats, within(NPCS)),
+    ...(raw.welcomed === true && { welcomed: true }),
   };
   player.hearts = isCount(raw.hearts) ? Math.min(maxHearts(player), Math.max(1, raw.hearts)) : maxHearts(player);
   return player;

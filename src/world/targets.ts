@@ -73,8 +73,8 @@ export function targetFor(world: World, player: Player): Target | null {
       }
     }
     for (const prop of map.props) {
-      if (prop.kind !== 'workbench' && prop.kind !== 'sign') continue;
-      const target: Target = prop.kind === 'sign' ? { type: 'sign', text: prop.text ?? '' } : { type: 'bench' };
+      if (prop.kind !== 'workbench' && prop.kind !== 'sign' && (prop.kind !== 'mailbox' || player.mail === null)) continue;
+      const target: Target = prop.kind === 'sign' ? { type: 'sign', text: prop.text ?? '' } : { type: prop.kind === 'mailbox' ? 'mailbox' : 'bench' };
       consider(target, gap(px, py, prop.x, prop.y, prop.w, prop.h), 10);
     }
     // The house's front door. The tent is one big door.

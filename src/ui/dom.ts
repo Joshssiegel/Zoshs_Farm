@@ -26,6 +26,22 @@ export function button(label: string, onClick: () => void, options: { disabled?:
   return node;
 }
 
+/**
+ * Keeps `box` from taking the end of a press that began before it was there, such as on the big
+ * button that opened it and is now underneath. Call what it returns as the box appears.
+ */
+export function ignoreOldPress(box: HTMLElement): () => void {
+  let pressed = false;
+  box.addEventListener('pointerdown', () => void (pressed = true), { capture: true });
+  box.addEventListener('click', (e) => {
+    // Clicks from the keyboard have no press.
+    if (pressed || e.detail === 0) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, { capture: true });
+  return () => void (pressed = false);
+}
+
 /** A copy of a sprite that CSS scales up, crisp. Sprites are shared, so they cannot go in the page themselves. */
 export function picture(image: HTMLCanvasElement, className = 'pic'): HTMLCanvasElement {
   const canvas = h('canvas', className);

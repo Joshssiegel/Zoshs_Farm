@@ -4,6 +4,7 @@ import type { Bag, FurnitureId, ItemId } from '../logic/items';
 import { levelFor } from '../logic/progress';
 import type { FoeId, QuestId, QuestLog } from '../logic/quests';
 import type { NpcId } from '../logic/townsfolk';
+import type { Mailbox } from './mail';
 import { HOUSE_DOOR, TILE, type MapId } from './map';
 
 /**
@@ -59,6 +60,13 @@ export interface Player {
   shooed: Partial<Record<FoeId, number>>;
   /** Visits to each neighbour, which picks their next line. */
   chats: Partial<Record<NpcId, number>>;
+  /** Maple's letter has been read. */
+  welcomed?: true;
+  /**
+   * What the host of a shared farm says is in the mailbox, or null if it is too old to keep post.
+   * Only on this phone's own player there, and never stored with them.
+   */
+  mail?: Mailbox | null;
   /** Seconds left of a swing, of being safe after a knock, and of a knockback. */
   swing: number;
   safe: number;
@@ -155,7 +163,9 @@ export type WorldEvent = { player: PlayerId } & (
   | { type: 'hug'; with: PlayerId }
   | { type: 'gave'; to: PlayerId; item: ItemId | 'coins'; count: number }
   | { type: 'gift'; from: PlayerId; item: ItemId | 'coins'; count: number }
-  /** Only in a shared farm. */
+  /** The note `id` is in the mailbox, or was not taken and nothing has left the bag. Only in a shared farm, like these: */
+  | { type: 'noteLeft'; id: string; name: string }
+  | { type: 'noteRefused'; id: string; reason: string }
   | { type: 'arrived'; name: string }
   | { type: 'left'; name: string }
   | { type: 'landed'; fish: FishId; count: number }
@@ -179,6 +189,7 @@ export type Target =
   | { type: 'leave' }
   | { type: 'bed' }
   | { type: 'bench' }
+  | { type: 'mailbox' }
   /** Somewhere to sit, by its left tile. */
   | { type: 'seat'; x: number; y: number }
   /** Getting up again. */
@@ -216,11 +227,16 @@ export function buddyLook(world: World): LookId {
   return (['berry', 'pine', ...LOOK_IDS] as const).find((look) => !worn.includes(look)) ?? 'berry';
 }
 
+/** Tidies something typed into one line of at most `most` characters. May come out empty. */
+export function cleanLine(text: string, most: number): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, most);
+}
+
 export const MAX_NAME = 12;
 
 /** Tidies something typed into a name. May come out empty. */
 export function cleanName(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+  return cleanLine(text, MAX_NAME).trim();
 }
 
 export function birdName(player: Player, bird: BirdId): string {

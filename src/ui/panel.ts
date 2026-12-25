@@ -1,4 +1,4 @@
-import { element, h } from './dom';
+import { element, h, ignoreOldPress } from './dom';
 
 export interface Page {
   tab: string;
@@ -9,6 +9,7 @@ export interface Page {
 /** The one big window, used for the journal, shops and the workbench. It sits outside the game, so its taps never reach it. */
 export function createPanel(changed: () => void) {
   const dialog = element<HTMLDialogElement>('panel');
+  const appears = ignoreOldPress(dialog);
   const title = element('ptitle');
   const tabs = element('ptabs');
   const body = element('pbody');
@@ -61,7 +62,10 @@ export function createPanel(changed: () => void) {
       onClose = closed;
       body.scrollTop = 0;
       draw();
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        appears();
+        dialog.showModal();
+      }
       changed();
     },
     refresh() {

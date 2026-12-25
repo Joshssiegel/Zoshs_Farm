@@ -5,6 +5,7 @@ import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
 import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, sleepingSprite, type LOOKS, type Step } from '../art/people';
 import { newCanvas, type Sprite } from '../art/sprite';
+import { mailboxSprite } from '../art/mail';
 import { bedSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
@@ -13,6 +14,7 @@ import { questFor } from '../logic/quests';
 import { hash2 } from '../logic/random';
 import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
+import { letterFor } from '../world/mail';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
 import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
 import { fits, mapOf, nodeGrown } from '../world/space';
@@ -326,7 +328,10 @@ export function createWorldView() {
           const y = (prop.y + prop.h) * TILE - 1;
           if (!seen(x, y, 90)) continue;
           if (prop.w < 4) shadow(x, y, prop.w * 7);
-          tall(propSprite(prop.kind, variantOf(prop.x, prop.y), world.festival), x, y);
+          const flag = prop.kind === 'mailbox' && letterFor(me) !== null;
+          // Enough light to see the flag by.
+          if (flag) glows.push({ x: x + 3, y: y - 26, r: 15, cool: true });
+          tall(prop.kind === 'mailbox' ? mailboxSprite(flag) : propSprite(prop.kind, variantOf(prop.x, prop.y), world.festival), x, y);
           const lamp = LAMP_LIKE[prop.kind];
           if (lamp) glows.push({ x, y: y + lamp.dy, r: lamp.r });
           if (prop.w >= 5) for (const side of [-0.32, 0.32]) glows.push({ x: x + side * prop.w * TILE, y: y - 14, r: 22 });

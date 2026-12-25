@@ -9,10 +9,11 @@ import { roll } from '../logic/random';
 import { buyPrice, NPCS } from '../logic/townsfolk';
 import type { Command } from './commands';
 import { hitFoes } from './foes';
+import { WELCOME } from './mail';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
 import { freePlace, seatsOn, shareSeat } from './seats';
 import { blocked, fits, mapOf, placedAt } from './space';
-import { center, cleanName, DOORSTEP, maxHearts, type Player, type PlayerId, type Target, type World, type WorldEvent } from './state';
+import { center, cleanLine, cleanName, DOORSTEP, maxHearts, type Player, type PlayerId, type Target, type World, type WorldEvent } from './state';
 import { targetFor } from './targets';
 
 type WithoutPlayer<E> = E extends unknown ? Omit<E, 'player'> : never;
@@ -272,7 +273,7 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       tell({ type: 'emote', emote: command.emote });
       return;
     case 'say': {
-      const text = command.text.replace(/\s+/g, ' ').trim().slice(0, MAX_SAY);
+      const text = cleanLine(command.text, MAX_SAY);
       if (text) tell({ type: 'said', text });
       return;
     }
@@ -307,6 +308,14 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       tellTo(friend)({ type: 'gift', from: player.id, item, count });
       return;
     }
+    case 'leaveNote':
+      // Only a shared farm has post, and its host sees to it.
+      return;
+    case 'takeNote':
+      if (command.id !== WELCOME.id) return;
+      player.welcomed = true;
+      tell({ type: 'changed' });
+      return;
     case 'build': {
       const next = HOME_TIERS[world.home.tier + 1];
       if (!next || !pay(player, next.cost, tell)) return;

@@ -6,6 +6,7 @@ import type { Paint } from '../scenes/pixels';
 import type { PropKind } from '../world/map';
 import { birdSprite } from './birds';
 import { bigTreeSprite, buildingSprite } from './buildings';
+import { mailboxSprite } from './mail';
 import { nodeSprite } from './nature';
 import { cached, dark, ellipse, light, lump, makeSprite, type Sprite } from './sprite';
 
@@ -181,11 +182,7 @@ const props: Record<Exclude<PropKind, 'hall' | 'cafe' | 'smithy' | 'fishmonger' 
     p(22, 3, 3, 6, '#8a5a3a'); p(20, 1, 7, 4, '#8b8799'); p(20, 1, 7, 1, '#c9c5cf');
     p(9, 21, 16, 4, PINE); p(9, 21, 16, 1, light(PINE));
   }, { ax: 18, ay: 27 }),
-  mailbox: () => makeSprite(18, 28, (p) => {
-    p(8, 13, 3, 13, WOOD);
-    p(2, 5, 14, 9, '#4f8fb5'); p(3, 3, 12, 2, '#4f8fb5'); p(3, 4, 10, 1, '#8ecae6'); p(4, 7, 6, 5, '#3a6f91');
-    p(15, 1, 1, 7, '#fff6dc'); p(12, 1, 4, 3, '#e5484d');
-  }, { ax: 9, ay: 27 }),
+  mailbox: () => mailboxSprite(false),
   sign: () => makeSprite(22, 24, (p) => {
     p(9, 12, 3, 11, dark(WOOD)); p(1, 3, 20, 11, WOOD); p(1, 3, 20, 1, light(WOOD)); p(1, 13, 20, 1, dark(WOOD));
     p(4, 6, 13, 1, '#6b4226'); p(4, 9, 9, 1, '#6b4226');

@@ -31,6 +31,7 @@ import { element, setText } from './ui/dom';
 import { friendsPages, givePages, sharePages } from './ui/friends';
 import { createGreeter } from './ui/greet';
 import { journalPages, TABS } from './ui/journal';
+import { createMail } from './ui/mail';
 import { createPanel } from './ui/panel';
 import { benchPages, offerPages, shopPages, stovePages } from './ui/shops';
 import { createTags } from './ui/tags';
@@ -98,6 +99,10 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   const greeter = createGreeter({
     emote: (emote) => session.send({ type: 'emote', emote }),
     say: (text) => session.send({ type: 'say', text }),
+  });
+  const mail = createMail(panel, () => session, {
+    toast: (text) => worldHud.toast(text),
+    empty: () => talk.say('Mailbox', null, 'Nothing in here just now. On a farm you share, you can leave each other notes.', [{ label: 'OK', act() {} }]),
   });
   const walkable = () => playing && !away && !activity && !changing && !panel.open && !talk.open && !greeter.open;
 
@@ -391,6 +396,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     if (t.type === 'npc') meet(t.id);
     else if (t.type === 'player') greet(t.id);
     else if (t.type === 'sign') talk.say('Sign', null, t.text, [{ label: 'OK', act() {} }]);
+    else if (t.type === 'mailbox') mail.open();
     else if (t.type === 'bench') panel.show('Workbench', benchPages(session));
     else if (t.type === 'stove') panel.show('Stove', stovePages(session));
     else if (t.type === 'water') fishHere();
@@ -569,6 +575,10 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
           break;
         case 'gift':
           worldHud.toast(`${nameOf(e.from)} gave you ${gift(e.item, e.count)}!`, e.item === 'coins' ? null : itemImage(e.item));
+          break;
+        case 'noteLeft':
+        case 'noteRefused':
+          mail.hear(e);
           break;
         case 'denied':
           worldHud.toast(e.reason);

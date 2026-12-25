@@ -155,6 +155,23 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
 .naming .pic { height: 110px; }
 .naming input { width: 220px; }
 
+/* Letters, on lined paper. */
+.letter { position: relative; box-sizing: border-box; min-height: 150px; margin-bottom: 12px; padding: 14px 16px 12px 28px; border: 2px solid var(--line); box-shadow: 3px 3px 0 #d9b98a; font-weight: 600; line-height: 26px; background: linear-gradient(90deg, transparent 18px, #f0a9a4 18px 20px, transparent 20px), repeating-linear-gradient(#fffdf5 0 24px, #cfe3ea 24px 26px) 0 14px, #fffdf5; }
+.letter .stamp { float: right; width: 48px; height: 58px; margin: 0 0 4px 10px; padding: 3px; object-fit: contain; background: #bfe3f5; border: 3px dotted #fffdf5; outline: 2px solid #c4574f; }
+.letter .words { overflow-wrap: anywhere; font-size: 15px; user-select: text; -webkit-user-select: text; }
+.letter .from { clear: both; text-align: right; color: #a9483f; font-weight: 700; }
+.letter .tucked { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px; background: #fff6dc; border: 2px dashed var(--edge); font-size: 13px; line-height: 1.35; }
+.letter .tucked .pic { flex: none; width: 44px; height: 40px; object-fit: contain; }
+.letter .tucked strong { display: block; }
+.letter input { box-sizing: border-box; width: 100%; height: 44px; margin: 6px 0; text-align: left; border-color: var(--line); }
+.writing .letter { min-height: 0; }
+.writing .lead { padding: 0; }
+.writing .word { min-height: 1.3em; margin-bottom: 4px; font-size: 13px; color: #a9483f; }
+.writing .pieces { margin: 6px 0 12px; padding-bottom: 4px; }
+/* No taller than the letter, and at the top when writing, above a phone's keyboard. */
+#panel:has(.letter, .post) { height: fit-content; max-height: calc(100% - 24px - var(--top) - var(--bottom)); }
+#panel:has(.writing) { margin-top: calc(12px + var(--top)); max-height: calc(min(100%, var(--seen, 100vh)) - 24px - var(--top) - var(--bottom)); }
+
 /* The big window. */
 #panel {
   box-sizing: border-box; width: min(460px, calc(100% - 20px)); height: min(640px, calc(100% - 24px - var(--top) - var(--bottom)));
