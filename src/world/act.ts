@@ -11,7 +11,7 @@ import type { Command } from './commands';
 import { hitFoes } from './foes';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
 import { blocked, fits, mapOf, placedAt } from './space';
-import { center, DOORSTEP, maxHearts, type Player, type PlayerId, type Target, type World, type WorldEvent } from './state';
+import { center, cleanName, DOORSTEP, maxHearts, type Player, type PlayerId, type Target, type World, type WorldEvent } from './state';
 import { targetFor } from './targets';
 
 type WithoutPlayer<E> = E extends unknown ? Omit<E, 'player'> : never;
@@ -225,6 +225,14 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       player.companion = command.bird;
       tell({ type: 'changed' });
       return;
+    case 'nameBird': {
+      if (!player.birds[command.bird]) return;
+      const name = cleanName(command.name);
+      if (name) player.birdNames[command.bird] = name;
+      else delete player.birdNames[command.bird];
+      tell({ type: 'changed' });
+      return;
+    }
     case 'eat': {
       const hearts = heartsFrom(command.item);
       if (hearts === 0 || countOf(player.bag, command.item) < 1) return;
@@ -398,8 +406,8 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       const first = !player.birds[kind];
       player.birds[kind] = (player.birds[kind] ?? 0) + 1;
       delete player.meals[kind];
-      const ridden = player.companion;
-      if (!ridden || (first && BIRDS[kind].speed > BIRDS[ridden].speed)) player.companion = kind;
+      // It waits in the yard if there is already a bird along: swapping is up to the player.
+      player.companion ??= kind;
       gainXp(player, BIRD_XP[BIRDS[kind].rarity], tell);
       tell({ type: 'befriended', bird: kind, first });
       return;

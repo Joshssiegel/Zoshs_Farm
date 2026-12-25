@@ -15,6 +15,8 @@ export type Command =
   | { type: 'busy'; on: boolean }
   | { type: 'ride'; on: boolean }
   | { type: 'companion'; bird: BirdId }
+  /** An empty name takes the name away. */
+  | { type: 'nameBird'; bird: BirdId; name: string }
   | { type: 'eat'; item: ItemId }
   | { type: 'sleep'; until: 'morning' | 'evening' }
   | { type: 'build' }
@@ -52,6 +54,7 @@ const SHAPES: { [T in Command['type']]: Record<Exclude<keyof Extract<Command, { 
   busy: { on: flag },
   ride: { on: flag },
   companion: { bird: keyOf(BIRDS) },
+  nameBird: { bird: keyOf(BIRDS), name: text },
   eat: { item },
   sleep: { until: oneOf(['morning', 'evening']) },
   build: {},

@@ -5,7 +5,7 @@ import { isFurniture, isItem } from '../logic/items';
 import type { Angler } from '../logic/progress';
 import { FOE_NAMES, QUESTS } from '../logic/quests';
 import { NPCS } from '../logic/townsfolk';
-import { createPlayer, createWorld, DOORSTEP, LOOK_IDS, maxHearts, type Placed, type Player, type PlayerId, type World } from '../world/state';
+import { cleanName, createPlayer, createWorld, DOORSTEP, LOOK_IDS, maxHearts, type Placed, type Player, type PlayerId, type World } from '../world/state';
 
 export interface Settings {
   muted: boolean;
@@ -71,6 +71,9 @@ function readPlayer(id: PlayerId, raw: Obj): Player {
           .map(([k, v]) => [k, (v as unknown[]).filter((f): f is FishId => typeof f === 'string' && isFish(f))]),
       )
     : {};
+  const birdNames = isObject(raw.birdNames)
+    ? Object.fromEntries(Object.entries(raw.birdNames).flatMap(([k, v]) => (within(birds)(k) && typeof v === 'string' && cleanName(v) ? [[k, cleanName(v)]] : [])))
+    : {};
   const quests = isObject(raw.quests)
     ? Object.fromEntries(Object.entries(raw.quests).filter(([k, v]) => within(QUESTS)(k) && (v === 'active' || v === 'done')))
     : {};
@@ -86,6 +89,7 @@ function readPlayer(id: PlayerId, raw: Obj): Player {
     meals: tally(raw.meals, within(BIRDS)),
     tastes,
     companion,
+    birdNames,
     quests,
     shooed: tally(raw.shooed, within(FOE_NAMES)),
     chats: tally(raw.chats, within(NPCS)),

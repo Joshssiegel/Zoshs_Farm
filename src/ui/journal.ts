@@ -14,6 +14,7 @@ import { canvasPaint } from '../scenes/pixels';
 import { myself, type Session } from '../session/session';
 import type { Settings } from '../state/save';
 import { questView } from '../world/act';
+import { birdName } from '../world/state';
 import { getMap, HOUSE_DOOR, T, TILE } from '../world/map';
 import { button, h, picture } from './dom';
 import type { Page } from './panel';
@@ -54,6 +55,9 @@ export interface JournalActions {
   settings(): Settings;
   change(settings: Partial<Settings>): void;
   place(item: FurnitureId): void;
+  /** Takes a bird along instead of the one that is. */
+  choose(bird: BirdId): void;
+  nameBird(bird: BirdId): void;
   /** Whether furniture can be put down where the player is. */
   canPlace(): boolean;
 }
@@ -98,7 +102,7 @@ export function journalPages(session: Session, on: JournalActions): Page[] {
   const birds = (): Node[] => {
     const found = BIRD_IDS.filter((id) => me().birds[id]).length;
     return [
-      h('p', 'lead', `${found}/${BIRD_IDS.length} kinds befriended. Rarer birds run faster.`),
+      h('p', 'lead', `${found}/${BIRD_IDS.length} kinds befriended. Rarer birds run faster. The ones not with you are at home in your yard.`),
       ...BIRD_IDS.map((id: BirdId) => {
         const bird = BIRDS[id];
         const count = me().birds[id] ?? 0;
@@ -108,8 +112,8 @@ export function journalPages(session: Session, on: JournalActions): Page[] {
         if (count > 0 && !known.includes(favouriteOf(id))) tastes.unshift(`${tasteText('loves')} ${FISH[favouriteOf(id)].name}`);
         const where = `${bird.biomes.join(', ')}${bird.active === 'any' ? '' : ` · by ${bird.active}`}`;
         const chosen = me().companion === id;
-        const buttons = count > 0 ? [button(chosen ? 'With you' : 'Choose', () => session.send({ type: 'companion', bird: id }), { disabled: chosen })] : [];
-        return row(count > 0 ? birdImage(id) : birdShadow(id).image, met ? bird.name : '???', [count > 0 ? `Rides at ${bird.speed}x · ${count} befriended` : `Seen around: ${where}`, ...tastes], buttons, bird.rarity);
+        const buttons = count > 0 ? [button(chosen ? 'With you' : 'Choose', () => on.choose(id), { disabled: chosen }), button('Name', () => on.nameBird(id))] : [];
+        return row(count > 0 ? birdImage(id) : birdShadow(id).image, count > 0 ? birdName(me(), id) : met ? bird.name : '???', [me().birdNames[id] && count > 0 ? bird.name : '', count > 0 ? `Rides at ${bird.speed}x · ${count} befriended` : `Seen around: ${where}`, ...tastes].filter(Boolean), buttons, bird.rarity);
       }),
     ];
   };

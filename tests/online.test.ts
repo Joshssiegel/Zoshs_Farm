@@ -246,6 +246,16 @@ describe('a shared farm', () => {
     expect(Object.keys(josh.session.world.players)).toHaveLength(2);
   });
 
+  it('shows friends the names of your birds, and stores them', () => {
+    const { room, josh, sam, run } = valley(0.06, (w) => Object.assign(w.players.p1!, { birds: { owl: 1, duck: 1 }, companion: 'duck' }));
+    josh.session.send({ type: 'nameBird', bird: 'owl', name: 'Biscuit' });
+    josh.session.send({ type: 'companion', bird: 'owl' });
+    run(0.4);
+    expect(own(josh)).toMatchObject({ birdNames: { owl: 'Biscuit' }, companion: 'owl' });
+    expect(seen(sam, josh)).toMatchObject({ birdNames: { owl: 'Biscuit' }, companion: 'owl', birds: { owl: 1, duck: 1 } });
+    expect(readFarm(JSON.parse(JSON.stringify(room.store())))!.world.players.p1!.birdNames).toEqual({ owl: 'Biscuit' });
+  });
+
   it('keeps everyone and everything when stored, whoever is there', () => {
     const { room, sam, run } = valley();
     sam.session.send({ type: 'landFish', fish: 'ginger' });

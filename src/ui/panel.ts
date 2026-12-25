@@ -65,7 +65,8 @@ export function createPanel(changed: () => void) {
       changed();
     },
     refresh() {
-      if (dialog.open) draw();
+      // Not while someone is typing in it.
+      if (dialog.open && !(document.activeElement instanceof HTMLInputElement && body.contains(document.activeElement))) draw();
     },
     /** Closes without telling whoever opened it, or tells them if `quiet` is false. */
     close(quiet = false) {

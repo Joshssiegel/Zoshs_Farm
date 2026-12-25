@@ -1,4 +1,4 @@
-import type { BirdId } from '../logic/birds';
+import { BIRDS, type BirdId } from '../logic/birds';
 import type { FishId } from '../logic/fish';
 import type { Bag, FurnitureId, ItemId } from '../logic/items';
 import { levelFor } from '../logic/progress';
@@ -50,6 +50,8 @@ export interface Player {
   /** Fish whose welcome is known, for each kind of bird. */
   tastes: Partial<Record<BirdId, FishId[]>>;
   companion: BirdId | null;
+  /** What the player calls their birds, where they have given a name. */
+  birdNames: Partial<Record<BirdId, string>>;
   riding: boolean;
   quests: QuestLog;
   shooed: Partial<Record<FoeId, number>>;
@@ -164,6 +166,8 @@ export type WorldEvent = { player: PlayerId } & (
 export type Target =
   | { type: 'foe'; id: number }
   | { type: 'player'; id: PlayerId }
+  /** Someone's own bird, at home in the yard. Only screens know where those are, so the rules never pick this. */
+  | { type: 'friend'; owner: PlayerId; kind: BirdId }
   | { type: 'npc'; id: NpcId }
   | { type: 'bird'; id: number; kind: BirdId }
   | { type: 'node'; id: string }
@@ -187,7 +191,7 @@ export const DOORSTEP = { x: center(HOUSE_DOOR.x), y: center(HOUSE_DOOR.y) + 4 }
 export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
   return {
     id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false, abed: null,
-    hearts: 5, coins: 20, xp: 0, caught: {}, bag: {}, tools: 0, birds: {}, meals: {}, tastes: {}, companion: null,
+    hearts: 5, coins: 20, xp: 0, caught: {}, bag: {}, tools: 0, birds: {}, meals: {}, tastes: {}, companion: null, birdNames: {},
     riding: false, quests: {}, shooed: {}, chats: {}, swing: 0, safe: 0, push: { x: 0, y: 0, t: 0 },
   };
 }
@@ -203,4 +207,15 @@ export function createWorld(seed: number): World {
 export function buddyLook(world: World): LookId {
   const worn = Object.values(world.players).map((p) => p.look);
   return (['berry', 'pine', ...LOOK_IDS] as const).find((look) => !worn.includes(look)) ?? 'berry';
+}
+
+export const MAX_NAME = 12;
+
+/** Tidies something typed into a name. May come out empty. */
+export function cleanName(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+}
+
+export function birdName(player: Player, bird: BirdId): string {
+  return player.birdNames[bird] ?? BIRDS[bird].name;
 }

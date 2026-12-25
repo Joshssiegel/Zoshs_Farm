@@ -19,7 +19,7 @@ type FoeRow = [kind: FoeId, x: number, y: number, mode: Foe['mode'], moving: Fla
 type BirdRow = [kind: BirdId, x: number, y: number, facing: -1 | 1, resting: Flag, meeting: Flag];
 type PlayerRow = [map: MapId, x: number, y: number, dir: Dir, moving: Flag, riding: Flag, busy: Flag, abed: Player['abed']];
 /** The parts of a player that others can see but that rarely change. */
-type AboutRow = [name: string, look: LookId, companion: BirdId | null, tools: number, birds: BirdId[]];
+type AboutRow = [name: string, look: LookId, companion: BirdId | null, tools: number, birds: BirdId[], names?: Player['birdNames']];
 
 /** Everything all players may know. */
 export interface Shared {
@@ -38,7 +38,7 @@ type Table = (typeof TABLES)[number];
 export type Patch = { clock?: number; home?: World['home']; festival?: boolean } & { [T in Table]?: Record<string, Shared[T][string] | null> };
 
 /** A player's own things, which only they are told about. Where they are is not here: their phone knows best. */
-const OWN = ['name', 'look', 'hearts', 'coins', 'xp', 'caught', 'bag', 'tools', 'birds', 'meals', 'tastes', 'companion', 'riding', 'quests', 'shooed', 'chats', 'abed'] as const;
+const OWN = ['name', 'look', 'hearts', 'coins', 'xp', 'caught', 'bag', 'tools', 'birds', 'meals', 'tastes', 'companion', 'birdNames', 'riding', 'quests', 'shooed', 'chats', 'abed'] as const;
 export type Own = Pick<Player, (typeof OWN)[number]>;
 
 /** Where the host has put you. `jump` counts the times it has, so reports from before one are ignored. */
@@ -79,7 +79,7 @@ export function shareOf(world: World, moving: (id: PlayerId) => boolean): Shared
     nodes: world.nodes,
     foes: table(world.foes, (f) => f.id, (f): FoeRow => [f.kind, Math.round(f.x), Math.round(f.y), f.mode, flag(f.vx !== 0 || f.vy !== 0), flag(f.hurt > 0)]),
     birds: table(world.wild, (b) => b.id, (b): BirdRow => [b.kind, Math.round(b.x), Math.round(b.y), b.facing, flag(b.rest > 0), flag(b.meeting !== null)]),
-    about: table(players, (p) => p.id, (p): AboutRow => [p.name, p.look, p.companion, p.tools, Object.keys(p.birds) as BirdId[]]),
+    about: table(players, (p) => p.id, (p): AboutRow => [p.name, p.look, p.companion, p.tools, Object.keys(p.birds) as BirdId[], p.birdNames]),
     players: table(players, (p) => p.id, (p): PlayerRow => [p.map, Math.round(p.x), Math.round(p.y), p.dir, flag(moving(p.id)), flag(p.riding), flag(p.busy), p.abed]),
   };
 }

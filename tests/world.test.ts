@@ -8,7 +8,7 @@ import { makeFoe } from '../src/world/foes';
 import { bedAt, getMap, GLADE, T, terrainAt, waterAt } from '../src/world/map';
 import { step, WALK } from '../src/world/sim';
 import { blocked } from '../src/world/space';
-import { center, createPlayer, createWorld, DOORSTEP, type Player, type World, type WorldEvent } from '../src/world/state';
+import { birdName, center, createPlayer, createWorld, DOORSTEP, type Player, type World, type WorldEvent } from '../src/world/state';
 import { targetFor } from '../src/world/targets';
 
 function farm(changes: Partial<Player> = {}) {
@@ -292,6 +292,30 @@ describe('birds', () => {
     // 0.55 + 0.4 = 95%.
     expect(friends).toBeGreaterThan(178);
     expect(friends).toBeLessThan(200);
+  });
+
+  it('never take the place of the one you are with', () => {
+    for (let seed = 0; seed < 5; seed++) {
+      const { me, run } = meet({ ginger: 1 }, seed);
+      Object.assign(me, { birds: { duck: 1 }, companion: 'duck' });
+      run(0, { type: 'feedBird', bird: 900, fish: 'ginger', scares: 0 });
+      expect(me.companion).toBe('duck');
+      expect(me.birds.duck).toBe(1);
+      if (!me.birds.robin) continue;
+      run(0, { type: 'companion', bird: 'robin' });
+      expect(me).toMatchObject({ companion: 'robin', birds: { duck: 1, robin: 1 } });
+      return;
+    }
+    throw new Error('No robin stayed.');
+  });
+
+  it('can be named, renamed and unnamed, but only your own', () => {
+    const { me, run } = farm({ birds: { duck: 1 } });
+    run(0, { type: 'nameBird', bird: 'duck', name: '  Sir   Quacks a lot ' }, { type: 'nameBird', bird: 'swan', name: 'Nope' });
+    expect(me.birdNames).toEqual({ duck: 'Sir Quacks a' });
+    expect(birdName(me, 'duck')).toBe('Sir Quacks a');
+    run(0, { type: 'nameBird', bird: 'duck', name: ' ' });
+    expect(birdName(me, 'duck')).toBe('Pudding Duck');
   });
 
   it('cannot be fed fish you do not have, or while meeting someone else', () => {

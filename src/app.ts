@@ -1,6 +1,6 @@
 import { portrait } from './art/people';
 import { birdImage, itemImage } from './art/things';
-import { BIRDS, favouriteOf, BIRD_IDS } from './logic/birds';
+import { BIRDS, favouriteOf, BIRD_IDS, type BirdId } from './logic/birds';
 import { dayNumber, isNight } from './logic/clock';
 import { HOME_TIERS, TOOL_NAMES } from './logic/crafting';
 import { FISH } from './logic/fish';
@@ -23,6 +23,7 @@ import type { Goodbye } from './session/wire';
 import { readCode, type FarmList, type Membership } from './state/farms';
 import { addPlayer, type SaveData, type Settings } from './state/save';
 import type { SaveSlot } from './state/saveSlot';
+import { namePages } from './ui/birds';
 import { createDecorator } from './ui/decorate';
 import { element, setText } from './ui/dom';
 import { friendsPages, givePages, sharePages } from './ui/friends';
@@ -37,7 +38,7 @@ import { createWorldHud } from './ui/worldHud';
 import { questView } from './world/act';
 import { inRect, mapNodeKind, TILE, waterAt, YARD } from './world/map';
 import { facing, targetFor } from './world/targets';
-import { buddyLook, createPlayer, createWorld, type LookId, type PlayerId, type Target, type WorldEvent } from './world/state';
+import { birdName, buddyLook, createPlayer, createWorld, type LookId, type PlayerId, type Target, type WorldEvent } from './world/state';
 
 /** Seconds between saves while things are happening, and when nothing much is. */
 const SAVE_SOON = 1.5;
@@ -100,6 +101,8 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       settings: () => save.settings,
       change: changeSettings,
       canPlace,
+      choose: takeAlong,
+      nameBird: (bird) => nameBird(bird),
       place(item) {
         panel.close();
         decorator.start(item);
@@ -142,7 +145,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     shortcut,
   });
 
-  const stage = (): Stage => ({ session, hud, card, sound, input: presses, reducedMotion: () => reduced.matches, leave: leaveActivity });
+  const stage = (): Stage => ({ session, hud, card, sound, input: presses, reducedMotion: () => reduced.matches, leave: () => leaveActivity(), welcome: (bird) => leaveActivity(() => nameBird(bird, true)) });
 
   function shortcut(s: Shortcut): void {
     if (!walkable()) return;
@@ -225,6 +228,39 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     document.body.classList.remove('titled');
   }
 
+  function takeAlong(bird: BirdId): void {
+    session.send({ type: 'companion', bird });
+    worldHud.toast(`${birdName(myself(session), bird)} is with you now.`, birdImage(bird));
+  }
+
+  /** Asks for a name. A bird that is new also gets to come along, if there is another that would have to stay. */
+  function nameBird(bird: BirdId, fresh = false): void {
+    panel.show(fresh ? 'A new friend!' : 'Name your bird', namePages(myself(session), bird, fresh, (name, along) => {
+      session.send({ type: 'nameBird', bird, name });
+      panel.close();
+      if (along) takeAlong(bird);
+    }));
+  }
+
+  /** One of the birds at home, yours or a friend's. */
+  function pet(owner: PlayerId, bird: BirdId): void {
+    const whose = session.world.players[owner];
+    if (!whose) return;
+    const me = myself(session);
+    const name = birdName(whose, bird);
+    view.effects.hearts(me.x, me.y - 30);
+    if (owner !== me.id) {
+      talk.say(name, birdImage(bird), `${whose.name}’s ${BIRDS[bird].name}. It leans into your hand.`, [{ label: 'Bye!', act() {} }]);
+      return;
+    }
+    const now = me.companion ? ` ${birdName(me, me.companion)} would stay here.` : '';
+    talk.say(name, birdImage(bird), `${me.birdNames[bird] ? `Your ${BIRDS[bird].name}` : 'It'} is happy to see you. Rides at ${BIRDS[bird].speed}x speed.${now}`, [
+      { label: 'Come with me', act: () => takeAlong(bird) },
+      { label: 'Name', act: () => nameBird(bird) },
+      { label: 'Bye!', act() {} },
+    ]);
+  }
+
   /** A friend is standing right there. */
   function greet(id: PlayerId): void {
     const friend = session.world.players[id];
@@ -238,7 +274,9 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   }
 
   function act(): void {
-    if (walkable() && !decorator.open) session.send({ type: 'act' });
+    if (!walkable() || decorator.open) return;
+    if (target?.type === 'friend') pet(target.owner, target.kind);
+    else session.send({ type: 'act' });
   }
 
   function canPlace(): boolean {
@@ -282,13 +320,14 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     });
   }
 
-  function leaveActivity(): void {
+  function leaveActivity(then: () => void = () => {}): void {
     if (!activity || changing) return;
     through(() => {
       panel.close(true);
       activity?.close();
       activity = null;
       layout.show('world');
+      then();
     });
   }
 
@@ -467,9 +506,6 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
         case 'gift':
           worldHud.toast(`${nameOf(e.from)} gave you ${gift(e.item, e.count)}!`, e.item === 'coins' ? null : itemImage(e.item));
           break;
-        case 'befriended':
-          if (e.first) worldHud.toast(`${BIRDS[e.bird].name} will carry you now.`, birdImage(e.bird));
-          break;
         case 'denied':
           worldHud.toast(e.reason);
           break;
@@ -609,7 +645,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
 
       hear(session.tick(dt));
       activity?.update(Math.min(dt, 0.1));
-      target = targetFor(session.world, myself(session));
+      target = targetFor(session.world, myself(session)) ?? (playing ? view.friendNear(myself(session)) : null);
       if (!activity) worldHud.show(session.world, myself(session), decorator.open ? null : target, canPlace() && !decorator.open, farm !== null);
 
       if (dayNumber(session.world.clock) !== day) {

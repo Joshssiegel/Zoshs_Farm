@@ -71,7 +71,7 @@ export function startBirding(stage: Stage, birdId: number, kind: BirdId, chooseF
             info: `${bird.rarity} · +${BIRD_XP[bird.rarity]} XP`,
             detail: bird.about,
             extra: `Rides at ${bird.speed}x speed`,
-            buttons: [{ label: 'Welcome home!', act: stage.leave }],
+            buttons: [{ label: 'Welcome home!', act: count === 1 ? () => stage.welcome(kind) : stage.leave }],
           });
         } else if (event.type === 'flew' && birding.phase === 'left') {
           if (!birding.fed) session.send({ type: 'leaveBird', bird: birdId, scared: true });

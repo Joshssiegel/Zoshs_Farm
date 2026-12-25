@@ -14,8 +14,9 @@ import { hash2 } from '../logic/random';
 import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
-import { mapOf, nodeGrown } from '../world/space';
+import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
+import { facing } from '../world/targets';
 import { createEffects, drawHeart, drawText } from './effects';
 import { canvasPaint, line, type Paint } from './pixels';
 
@@ -43,10 +44,24 @@ interface Glow {
 
 /** Follows a little way behind each player whose bird is not being ridden. Only for show. */
 interface Follower {
+  kind: BirdId;
   x: number;
   y: number;
   moving: boolean;
 }
+
+/** A bird at home in the yard. Each screen lets them potter about in its own way. */
+interface YardBird {
+  owner: PlayerId;
+  kind: BirdId;
+  x: number;
+  y: number;
+  toX: number;
+  toY: number;
+  /** Seconds until it wanders on. */
+  rest: number;
+}
+const YARD_BIRDS = 14;
 
 const glowSprites = new Map<string, HTMLCanvasElement>();
 /** Rings of light, stepped so they stay pixel art. */
@@ -112,6 +127,7 @@ export function createWorldView() {
   const ground = createGround();
   const effects = createEffects();
   const followers = new Map<PlayerId, Follower>();
+  const yard = new Map<string, YardBird>();
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let shade: HTMLCanvasElement | null = null;
@@ -148,7 +164,13 @@ export function createWorldView() {
       return null;
     }
     let f = followers.get(player.id);
-    if (!f || Math.hypot(f.x - player.x, f.y - player.y) > 120) followers.set(player.id, (f = { x: player.x - 18, y: player.y - 1, moving: false }));
+    if (f && f.kind !== player.companion) {
+      // Swapped: the new one sets off from where it stood in the yard. The old one is already at home there.
+      const kind = player.companion;
+      const from = yard.get(`${player.id}:${kind}`) ?? f;
+      followers.set(player.id, (f = { kind, x: from.x, y: from.y, moving: false }));
+    }
+    if (!f || Math.hypot(f.x - player.x, f.y - player.y) > 120) followers.set(player.id, (f = { kind: player.companion, x: player.x - 18, y: player.y - 1, moving: false }));
     const dx = player.x - f.x;
     const dy = player.y - f.y;
     const distance = Math.hypot(dx, dy);
@@ -170,6 +192,18 @@ export function createWorldView() {
     emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
     get camera() {
       return camera;
+    },
+    /** The bird at home that the player has walked up to. */
+    friendNear(me: Player): Target | null {
+      if (me.map !== 'valley') return null;
+      const ahead = facing(me);
+      let best: YardBird | null = null;
+      let nearest = 24;
+      for (const bird of yard.values()) {
+        const distance = Math.hypot(bird.x - me.x - ahead.x * 10, bird.y - me.y - ahead.y * 10);
+        if (distance < nearest) [best, nearest] = [bird, distance];
+      }
+      return best && { type: 'friend', owner: best.owner, kind: best.kind };
     },
 
     draw(ctx: CanvasRenderingContext2D, w: number, h: number, world: World, meId: PlayerId, now: number, dt: number, target: Target | null, ghost: Ghost | null, still: boolean): void {
@@ -336,22 +370,57 @@ export function createWorldView() {
         if (kind === 'swan' || kind === 'peacock') glows.push({ x, y: y - 12, r: 24, cool: true });
       }
 
-      /** Birds you have befriended potter about the yard when they are not out with you. */
+      /** Birds you have befriended potter about the yard when they are not out with you, and stop for a visitor. */
       function drawYardBirds(): void {
-        if (!seen(center(YARD.x + 8), center(YARD.y + 9), 160)) return;
-        const everyone = Object.values(world.players);
-        const kinds = [...new Set(everyone.flatMap((p) => Object.keys(p.birds) as BirdId[]))].filter((b) => everyone.every((p) => p.companion !== b)).slice(0, 8);
-        kinds.forEach((kind, i) => {
-          const t = now / 7 + i * 3.7;
-          const leg = Math.floor(t);
-          const spot = (n: number) => ({ x: (YARD.x + 1.5 + hash2(n, i, 61) * (YARD.w - 3)) * TILE, y: (YARD.y + 9.5 + hash2(n, i, 62) * 5) * TILE });
-          const from = spot(leg);
-          const to = spot(leg + 1);
-          const along = Math.min(1, (t - leg) * 2.2);
-          const x = from.x + (to.x - from.x) * along;
-          const y = from.y + (to.y - from.y) * along;
-          drawBird(kind, x, y, along < 1 ? stridePose(walk) : Math.sin(now * 2 + i) > 0.7 ? 3 : 0, headingOf(`y${kind}`, x, y, 'right'));
-        });
+        if (!seen(center(YARD.x + 8), center(YARD.y + 9), 160)) {
+          yard.clear();
+          return;
+        }
+        // Your own come first, so a full yard never hides them.
+        const owners = [me, ...Object.values(world.players).filter((p) => p !== me)];
+        const home = owners.flatMap((p) => (Object.keys(p.birds) as BirdId[]).filter((b) => b !== p.companion).map((kind) => ({ owner: p.id, kind, key: `${p.id}:${kind}` }))).slice(0, YARD_BIRDS);
+        const spot = () => {
+          for (let i = 0; i < 12; i++) {
+            const x = (YARD.x + 1.5 + Math.random() * (YARD.w - 3)) * TILE;
+            const y = (YARD.y + 9.5 + Math.random() * 5) * TILE;
+            if (fits(world, 'valley', x, y)) return { x, y };
+          }
+          return { x: center(YARD.x + 8), y: center(YARD.y + 11) };
+        };
+        for (const key of yard.keys()) if (!home.some((b) => b.key === key)) {
+          // One that has just been picked is taken over by `followerOf`, later in this same frame.
+          const { owner, kind } = yard.get(key)!;
+          if (world.players[owner]?.companion !== kind) yard.delete(key);
+        }
+        for (const { owner, kind, key } of home) {
+          let bird = yard.get(key);
+          if (!bird) {
+            const old = followers.get(owner);
+            const at = old?.kind === kind ? { x: old.x, y: old.y } : spot();
+            yard.set(key, (bird = { owner, kind, ...at, toX: at.x, toY: at.y, rest: Math.random() * 4 }));
+          }
+          const dx = bird.toX - bird.x;
+          const dy = bird.toY - bird.y;
+          const distance = Math.hypot(dx, dy);
+          const visited = Math.hypot(me.x - bird.x, me.y - bird.y) < 40;
+          let going = false;
+          if (visited) bird.rest = Math.max(bird.rest, 1.2);
+          else if ((bird.rest -= dt) <= 0) {
+            const step = 30 * dt;
+            if (distance <= step) {
+              const to = spot();
+              Object.assign(bird, { toX: to.x, toY: to.y, rest: 2 + Math.random() * 5 });
+            } else {
+              going = true;
+              bird.x += (dx / distance) * step;
+              bird.y += (dy / distance) * step;
+            }
+          }
+          const heading = headingOf(`y${key}`, bird.x, bird.y, 'right');
+          const [mx, my] = [me.x - bird.x, me.y - bird.y];
+          const dir = !visited ? heading : Math.abs(mx) > Math.abs(my) ? (mx < 0 ? 'left' : 'right') : my < 0 ? 'up' : 'down';
+          drawBird(kind, bird.x, bird.y, going ? stridePose(walk) : !visited && Math.sin(now * 2 + bird.toX) > 0.7 ? 3 : 0, dir);
+        }
       }
 
       function drawNpc(id: NpcId, x: number, y: number): void {
@@ -390,6 +459,7 @@ export function createWorldView() {
       function drawPlayer(player: Player): void {
         const { x, y, dir } = player;
         const f = followerOf(world, player, dt);
+        yard.delete(`${player.id}:${player.companion}`);
         if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stridePose(walk) : Math.sin(now * 1.3) > 0.92 ? 3 : 0, headingOf(`f${player.id}`, f.x, f.y, 'right'));
         glows.push({ x, y: y - 12, r: 34, cool: true });
         const head = Math.round(y - cy) - (player.riding && player.companion ? 34 + SEAT[player.companion] : 40) - (player === me ? 0 : 9);
@@ -531,6 +601,10 @@ export function createWorldView() {
           [x, y] = [center(node.x), node.y * TILE - (node.kind === 'rock' || node.kind === 'bush' || node.kind === 'crystal' ? 12 : 40)];
         } else if (target.type === 'bird') {
           const bird = world.wild.find((b) => b.id === target.id);
+          if (!bird) return;
+          [x, y] = [bird.x, bird.y - 44];
+        } else if (target.type === 'friend') {
+          const bird = yard.get(`${target.owner}:${target.kind}`);
           if (!bird) return;
           [x, y] = [bird.x, bird.y - 44];
         } else if (target.type === 'enter') [x, y] = [center(map.door.x), map.door.y * TILE - 30];

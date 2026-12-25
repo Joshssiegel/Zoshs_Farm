@@ -1,3 +1,4 @@
+import type { BirdId } from '../logic/birds';
 import type { Session } from '../session/session';
 import type { WorldEvent } from '../world/state';
 import type { Card } from './card';
@@ -15,6 +16,8 @@ export interface Stage {
   reducedMotion(): boolean;
   /** Goes back to the world. */
   leave(): void;
+  /** Goes back with a new bird, to name it and choose whether it comes along. */
+  welcome(bird: BirdId): void;
 }
 
 /**

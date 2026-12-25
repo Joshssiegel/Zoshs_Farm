@@ -7,7 +7,7 @@ import { setIcon } from '../scenes/icons';
 import { element, h, picture, setText } from './dom';
 
 const ACTIONS: Record<Target['type'], string> = {
-  foe: 'Bop', player: 'Hi!', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', stove: 'Cook', sign: 'Read',
+  foe: 'Bop', player: 'Hi!', friend: 'Pet', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', stove: 'Cook', sign: 'Read',
 };
 
 /** Hearts, clock, coins and the buttons over the world. */

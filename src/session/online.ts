@@ -135,9 +135,9 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
         glides.delete(`p${id}`);
         continue;
       }
-      const [name, look, companion, tools, birds] = row;
+      const [name, look, companion, tools, birds, names = {}] = row;
       const other = (world.players[id] ??= createPlayer(id, name, look));
-      Object.assign(other, { name, look, companion, tools, birds: Object.fromEntries(birds.map((b) => [b, 1])) });
+      Object.assign(other, { name, look, companion, tools, birds: Object.fromEntries(birds.map((b) => [b, 1])), birdNames: names });
     }
     for (const [id, row] of Object.entries(patch.players ?? {})) {
       const other = world.players[id];

@@ -86,7 +86,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #ffd166; outline-
 .speech { display: flex; gap: 10px; align-items: flex-start; }
 .speech strong { display: block; color: #a9483f; }
 .speech p { font-weight: 600; user-select: none; }
-.face { flex: none; width: 66px; height: 81px; background: #bfe3f5; border: 2px solid var(--edge); }
+.face { object-fit: contain; flex: none; width: 66px; height: 81px; background: #bfe3f5; border: 2px solid var(--edge); }
 .pieces { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; touch-action: pan-x; }
 .piece { flex: none; width: 60px; height: 64px; padding: 3px; background: #fff6dc; color: var(--ink); border-color: var(--line); display: flex; flex-direction: column; align-items: center; justify-content: space-between; font-size: 11px; }
 .piece.on { border-color: var(--leaf-dark); background: #d3f0c8; }
@@ -128,6 +128,10 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
 #greet input { flex: 1; min-width: 0; width: auto; text-align: left; }
 #line { position: absolute; left: 50%; top: calc(8px + var(--top)); transform: translateX(-50%); padding: 6px 14px; background: #ffd166; border: 2px solid var(--edge); z-index: 1; }
 .code { font-size: 1.25em; letter-spacing: 1px; text-align: center; padding: 10px; background: #fff6dc; border: 2px dashed var(--edge); user-select: all; -webkit-user-select: all; }
+
+.naming { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 6px 0; }
+.naming .pic { height: 110px; }
+.naming input { width: 220px; }
 
 /* The big window. */
 #panel {
