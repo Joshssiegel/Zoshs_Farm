@@ -1,12 +1,13 @@
 import { portrait } from './art/people';
 import { birdImage, itemImage } from './art/things';
 import { BIRDS, favouriteOf, BIRD_IDS, type BirdId } from './logic/birds';
-import { dayNumber, isNight } from './logic/clock';
+import { dayNumber, isNight, MINUTES_PER_SECOND } from './logic/clock';
 import { HOME_TIERS, TOOL_NAMES } from './logic/crafting';
 import { FISH } from './logic/fish';
 import { itemInfo, type Bag, type ItemId } from './logic/items';
+import { duskClock, DUSK_SECONDS, fallsDark, type Festival } from './logic/lanterns';
 import { FOE_NAMES, questFor, questProgress, QUESTS, type QuestDef } from './logic/quests';
-import { NPCS, type NpcId } from './logic/townsfolk';
+import { NPCS, smallTalk, type NpcId } from './logic/townsfolk';
 import type { Activity, Stage } from './scenes/activity';
 import { startBirding } from './scenes/birdingActivity';
 import { createCard } from './scenes/card';
@@ -38,9 +39,9 @@ import { createTalk, type Choice } from './ui/talk';
 import { createTitle } from './ui/title';
 import { createWorldHud } from './ui/worldHud';
 import { questView } from './world/act';
-import { inRect, mapNodeKind, TILE, waterAt, YARD } from './world/map';
+import { biomeAt, inRect, mapNodeKind, TILE, waterAt, YARD } from './world/map';
 import { facing, targetFor } from './world/targets';
-import { birdName, buddyLook, createPlayer, createWorld, type LookId, type Player, type PlayerId, type Target, type WorldEvent } from './world/state';
+import { birdName, buddyLook, createPlayer, createWorld, type LookId, type Player, type PlayerId, type Target, type World, type WorldEvent } from './world/state';
 
 /** Seconds between saves while things are happening, and when nothing much is. */
 const SAVE_SOON = 1.5;
@@ -86,6 +87,12 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   let dirty = false;
   let wasBusy = false;
   let day = dayNumber(session.world.clock);
+  /** The clock as it was a frame ago, and the evening falling for a festival, `t` seconds in. */
+  let clockWas = session.world.clock;
+  let dusk: { before: number; t: number } | null = null;
+  /** The festival this phone has been told of: over the pond, and out in the world. */
+  let whispered: number | null = null;
+  let announced: Festival | null = null;
 
   const sound = createSound(() => save.settings, () => isNight(session.world.clock));
   const settled = () => {};
@@ -426,7 +433,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     const quest = questFor(id, me.quests, questView(session.world, me));
     const visit = me.chats[id] ?? 0;
     session.send({ type: 'chat', npc: id });
-    const lines = isNight(session.world.clock) && npc.nightLines ? [...npc.nightLines, ...npc.lines] : npc.lines;
+    const lines = smallTalk(id, isNight(session.world.clock), session.world.festival);
     const bye: Choice = { label: 'Bye!', act() {} };
     const extras: Choice[] = [];
     if (npc.shop) extras.push({ label: npc.shop.upgradesTools ? 'Forge & shop' : 'Shop', act: () => panel.show(npc.name, shopPages(session, id)) });
@@ -448,6 +455,34 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       const reminder = quest ? ` (${quest.quest.title}: ${questProgress(quest.quest, questView(session.world, me)).map((g) => `${g.text} ${g.have}/${g.need}`).join(', ')})` : '';
       talk.say(npc.name, face, lines[visit % lines.length]! + reminder, [...extras, bye]);
     }
+  }
+
+  /** Asks people over to the Lantern Festival, whatever they were doing when it began. */
+  function inviteToFestival(): void {
+    if (!playing || changing) return;
+    const { lanterns, clock } = session.world;
+    const left = lanterns ? (lanterns.until - clock) / MINUTES_PER_SECOND : 0;
+    if (announced && left <= 0) {
+      announced = null;
+      if (!activity) worldHud.toast('Any night you like, let a lantern go at the big tree.');
+    }
+    if (!lanterns || left <= 0) return;
+    if (activity) {
+      if (whispered === lanterns.until) return;
+      whispered = lanterns.until;
+      chatter.note('The Lantern Festival', 'is on in the square. No hurry, it goes on a while.');
+    } else if (announced?.until !== lanterns.until) {
+      announced = lanterns;
+      const me = myself(session);
+      const there = me.map === 'valley' && biomeAt(me.x / TILE, me.y / TILE) === 'town';
+      worldHud.toast(there ? 'The Lantern Festival is on. Look up!' : 'The Lantern Festival is on! Come to the town square.');
+    }
+  }
+
+  /** The world as it looks. Its clock has already moved on while evening is falling. */
+  function shownWorld(): World {
+    const { world } = session;
+    return dusk ? { ...world, clock: duskClock(dusk.before, world.clock, dusk.t / DUSK_SECONDS) } : world;
   }
 
   const nameOf = (id: PlayerId) => session.world.players[id]?.name ?? 'Someone';
@@ -480,7 +515,10 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if (activity) chatter.say(nameOf(e.player), e.text, e.player === session.me);
       else tags.say(e.player, e.text);
     }
-    else if (e.type === 'hug') {
+    else if (e.type === 'wish') view.wish(e);
+    else if (e.type === 'questDone') {
+      if (e.quest === 'festival' && fallsDark(clockWas, session.world.clock)) dusk = { before: clockWas, t: 0 };
+    } else if (e.type === 'hug') {
       const friend = session.world.players[e.with];
       if (near && friend) view.hug(who, friend);
       else if (activity && e.player === session.me) chatter.hug(nameOf(e.with));
@@ -494,7 +532,10 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     else if (e.type === 'abed') worldHud.toast(`${nameOf(e.player)} is in bed. Sleep too, and it will be ${e.until}.`);
     else if (e.type === 'built') worldHud.toast(`${nameOf(e.player)} built the ${HOME_TIERS[e.tier]!.name.toLowerCase()}!`);
     else if (e.type === 'befriended' && e.first) worldHud.toast(`${nameOf(e.player)} befriended the ${BIRDS[e.bird].name}!`, birdImage(e.bird));
-    else if (e.type !== 'said' && e.type !== 'emote') return;
+    else if (e.type === 'questDone' && e.quest === 'festival') worldHud.toast(`${nameOf(e.player)} brought the Lantern Festival back!`);
+    else if (e.type === 'wish') {
+      if (activity || !onScreen(session.world.players[e.player])) return;
+    } else if (e.type !== 'said' && e.type !== 'emote') return;
     sound.world([e]);
     panel.refresh();
   }
@@ -553,7 +594,6 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
           break;
         case 'questDone':
           worldHud.toast(`Quest done: ${QUESTS[e.quest].title}`);
-          if (e.quest === 'festival') worldHud.toast('The lanterns are lit. Come and see them at night!');
           break;
         case 'abed':
           worldHud.toast(`Tucked in. It will be ${e.until} once everyone is.`);
@@ -705,10 +745,13 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if ((actHeld || walking.acting()) && myself(session).swing === 0 && (target?.type === 'foe' || target?.type === 'node')) act();
 
       hear(session.tick(dt));
+      clockWas = session.world.clock;
+      if (dusk && (dusk.t += dt) >= DUSK_SECONDS) dusk = null;
+      inviteToFestival();
       countMissed();
       activity?.update(Math.min(dt, 0.1));
       target = targetFor(session.world, myself(session)) ?? (playing ? view.friendNear(myself(session)) : null);
-      if (!activity) worldHud.show(session.world, myself(session), decorator.open ? null : target, canPlace() && !decorator.open, farm !== null);
+      if (!activity) worldHud.show(shownWorld(), myself(session), decorator.open ? null : target, canPlace() && !decorator.open, farm !== null);
 
       if (dayNumber(session.world.clock) !== day) {
         day = dayNumber(session.world.clock);
@@ -720,7 +763,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
 
     draw(ctx: CanvasRenderingContext2D, width: number, height: number, now: number, dt: number): void {
       if (activity) activity.draw(ctx, now);
-      else view.draw(ctx, width, height, session.world, session.me, now, dt, playing && !decorator.open ? target : null, decorator.ghost(), reduced.matches);
+      else view.draw(ctx, width, height, shownWorld(), session.me, now, dt, playing && !decorator.open ? target : null, decorator.ghost(), reduced.matches);
       if (!activity) tags.show(session.world, session.me, view.camera, dt);
     },
   };

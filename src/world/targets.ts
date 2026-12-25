@@ -1,4 +1,5 @@
 import type { NpcId } from '../logic/townsfolk';
+import { canWish } from './festival';
 import { bedAt, houseFootprint, nodeAt, T, terrainAt, TILE } from './map';
 import { mapOf, nodeGrown, placedRect } from './space';
 import type { Player, Target, World } from './state';
@@ -66,6 +67,9 @@ export function targetFor(world: World, player: Player): Target | null {
       const target: Target = prop.kind === 'sign' ? { type: 'sign', text: prop.text ?? '' } : { type: 'bench' };
       consider(target, gap(px, py, prop.x, prop.y, prop.w, prop.h), 10);
     }
+    // After the work, and after a friend you turn to, but before one who just stands beside you.
+    const tree = canWish(world) ? map.props.find((prop) => prop.kind === 'bigtree') : undefined;
+    if (tree) consider({ type: 'wish' }, 16 + gap(px, py, tree.x, tree.y, tree.w, tree.h) / 4, 20);
     // The house's front door. The tent is one big door.
     const house = houseFootprint(world.home.tier);
     if (world.home.tier === 0) consider({ type: 'bed' }, gap(px, py, house.x, house.y, house.w, house.h), 8);

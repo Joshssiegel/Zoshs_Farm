@@ -18,6 +18,8 @@ export function createChatter() {
     say: (name: string, text: string, mine: boolean) => add(`${name}:`, text, mine),
     emote: (name: string, emote: Emote, mine: boolean) => add(emote === 'wave' ? name : `${name}:`, EMOTES[emote], mine),
     hug: (name: string) => add(name, 'gave you a hug ♥', false),
+    /** Word from the valley, from nobody in particular. */
+    note: (title: string, text: string) => add(title, text, false),
     clear: () => list.replaceChildren(),
   };
 }

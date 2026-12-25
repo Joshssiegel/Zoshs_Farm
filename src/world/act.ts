@@ -8,6 +8,7 @@ import { QUESTS, questReady, type QuestView } from '../logic/quests';
 import { roll } from '../logic/random';
 import { buyPrice, NPCS } from '../logic/townsfolk';
 import type { Command } from './commands';
+import { holdFestival, wish } from './festival';
 import { hitFoes } from './foes';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
 import { blocked, fits, mapOf, placedAt } from './space';
@@ -140,6 +141,8 @@ function act(world: World, player: Player, tellTo: TellTo): void {
     moveTo(player, 'house', center(door.x), door.y * TILE - 2, 'up', tell);
   } else if (target.type === 'leave') {
     moveTo(player, 'valley', DOORSTEP.x, DOORSTEP.y, 'down', tell);
+  } else if (target.type === 'wish') {
+    wish(world, player, tellTo);
   } else {
     if (target.type === 'bird') {
       const bird = world.wild.find((b) => b.id === target.id)!;
@@ -373,7 +376,7 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       if (player.quests[quest.id] !== 'active' || !questReady(quest, questView(world, player))) return;
       for (const goal of quest.goals) if (goal.type === 'bring') takeAll(player.bag, goal.items);
       player.quests[quest.id] = 'done';
-      if (quest.id === 'festival') world.festival = true;
+      if (quest.id === 'festival') holdFestival(world, tellTo);
       earn(player, quest.reward.coins, tell);
       gain(player, quest.reward.items, tell);
       gainXp(player, 30, tell);

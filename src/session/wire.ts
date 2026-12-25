@@ -25,6 +25,8 @@ type AboutRow = [name: string, look: LookId, companion: BirdId | null, tools: nu
 export interface Shared {
   home: World['home'];
   festival: boolean;
+  /** Older hosts do not say. */
+  lanterns?: World['lanterns'];
   nodes: World['nodes'];
   foes: Record<string, FoeRow>;
   birds: Record<string, BirdRow>;
@@ -35,7 +37,7 @@ const TABLES = ['nodes', 'foes', 'birds', 'about', 'players'] as const;
 type Table = (typeof TABLES)[number];
 
 /** What changed. In the tables, null means gone. */
-export type Patch = { clock?: number; home?: World['home']; festival?: boolean } & { [T in Table]?: Record<string, Shared[T][string] | null> };
+export type Patch = { clock?: number; home?: World['home']; festival?: boolean; lanterns?: World['lanterns'] } & { [T in Table]?: Record<string, Shared[T][string] | null> };
 
 /** A player's own things, which only they are told about. Where they are is not here: their phone knows best. */
 const OWN = ['name', 'look', 'hearts', 'coins', 'xp', 'caught', 'bag', 'tools', 'birds', 'meals', 'tastes', 'companion', 'birdNames', 'riding', 'quests', 'shooed', 'chats', 'abed'] as const;
@@ -85,6 +87,7 @@ export function shareOf(world: World, moving: (id: PlayerId) => boolean): Shared
   return {
     home: world.home,
     festival: world.festival,
+    lanterns: world.lanterns,
     nodes: world.nodes,
     foes: table(world.foes, (f) => f.id, (f): FoeRow => [f.kind, Math.round(f.x), Math.round(f.y), f.mode, flag(f.vx !== 0 || f.vy !== 0), flag(f.hurt > 0)]),
     birds: table(world.wild, (b) => b.id, (b): BirdRow => [b.kind, Math.round(b.x), Math.round(b.y), b.facing, flag(b.rest > 0), flag(b.meeting !== null)]),
@@ -94,11 +97,11 @@ export function shareOf(world: World, moving: (id: PlayerId) => boolean): Shared
 }
 
 /** Every value as text, so a later state can be compared with it even though the world changes in place. */
-export type Known = { home: string; festival: string } & { [T in Table]: Map<string, string> };
+export type Known = { home: string; festival: string; lanterns: string } & { [T in Table]: Map<string, string> };
 
 export function record(shared: Shared): Known {
   const tables = TABLES.map((t) => [t, new Map(Object.entries(shared[t]).map(([id, row]) => [id, JSON.stringify(row)]))]);
-  return { home: JSON.stringify(shared.home), festival: String(shared.festival), ...Object.fromEntries(tables) } as Known;
+  return { home: JSON.stringify(shared.home), festival: String(shared.festival), lanterns: JSON.stringify(shared.lanterns ?? null), ...Object.fromEntries(tables) } as Known;
 }
 
 /** What to tell someone who knows `old` about `next`, or null if nothing changed. `now` is `next` as recorded. */
@@ -106,6 +109,7 @@ export function changes(old: Known, next: Shared, now: Known): Patch | null {
   const patch: Patch = {};
   if (old.home !== now.home) patch.home = next.home;
   if (old.festival !== now.festival) patch.festival = next.festival;
+  if (old.lanterns !== now.lanterns) patch.lanterns = next.lanterns ?? null;
   for (const t of TABLES) {
     const rows: Record<string, unknown> = {};
     for (const [id, text] of now[t]) if (old[t].get(id) !== text) rows[id] = next[t][id];

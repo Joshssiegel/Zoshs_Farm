@@ -23,6 +23,9 @@ function fishingTone(event: FishingEvent): number | null {
   }
 }
 
+/** A music box, heard as the lanterns go up. */
+const FESTIVAL_TUNE: readonly Note[] = [523, 659, 784, 1046, 988, 784, 880, 659, 698, 784, 1046, 1319].map((hz, i) => [hz, 1.6 + i * 0.55, 1.5, 'sine', 0.06] as const);
+
 const FANFARE: readonly Note[] = [[523, 0], [659, 0.12], [784, 0.24], [1046, 0.36, 0.5]];
 
 function worldNotes(event: WorldEvent): readonly Note[] {
@@ -43,8 +46,9 @@ function worldNotes(event: WorldEvent): readonly Note[] {
       return [[392, 0.2], [330, 0.4], [262, 0.6, 0.5]];
     case 'healed':
       return [[587, 0], [784, 0.1]];
-    case 'levelUp':
     case 'questDone':
+      return event.quest === 'festival' ? [...FANFARE, ...FESTIVAL_TUNE] : FANFARE;
+    case 'levelUp':
     case 'built':
     case 'toolsUp':
       return FANFARE;
@@ -64,6 +68,8 @@ function worldNotes(event: WorldEvent): readonly Note[] {
     case 'gift':
     case 'hug':
       return [[659, 0, 0.12], [880, 0.1, 0.2]];
+    case 'wish':
+      return [[784, 0, 0.5, 'sine', 0.06], [1175, 0.18, 0.7, 'sine', 0.06], [1568, 0.4, 1, 'sine', 0.05]];
     case 'arrived':
       return [[587, 0, 0.1], [784, 0.1, 0.1], [988, 0.2, 0.2]];
     case 'said':

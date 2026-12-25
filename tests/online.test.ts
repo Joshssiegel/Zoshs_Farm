@@ -318,6 +318,61 @@ describe('a shared farm', () => {
     expect(readFarm(old)).toMatchObject({ said: [], since: {}, name: 'Josh' });
   });
 
+  it('holds the Lantern Festival for everyone, also those who come later', () => {
+    const { room, josh, sam, phone, run } = valley(0.06, (w) => {
+      w.home.tier = 3;
+      w.clock = 10 * 60;
+      Object.assign(w.players.p1!, { quests: { festival: 'active' }, birds: { duck: 1, robin: 1, owl: 1, heron: 1 } });
+    });
+    expect(sam.session.world.lanterns).toBeNull();
+    josh.session.send({ type: 'finishQuest', quest: 'festival' });
+    run(0.5);
+    for (const p of [josh, sam]) {
+      expect(p.session.world.lanterns).toEqual(room.world.lanterns);
+      expect(p.session.world.festival).toBe(true);
+      expect(p.session.world.clock).toBeCloseTo(room.world.clock, -1);
+      expect(p.events).toContainEqual({ type: 'questDone', quest: 'festival', player: josh.session.me });
+    }
+    const late = phone({ name: 'Wren', look: 'plum' });
+    run(0.5);
+    expect(late.session.world.lanterns).toEqual(room.world.lanterns);
+    expect(readFarm(JSON.parse(JSON.stringify(room.store())))!.world.lanterns).toEqual(room.world.lanterns);
+  });
+
+  it('shows everyone the same wish lanterns, without storing anything for them', () => {
+    const { room, josh, sam, run } = valley(0.06, (w) => {
+      w.festival = true;
+      w.clock = 22 * 60;
+      Object.assign(w.players.p1!, { x: 66 * 16, y: 45 * 16, dir: 'up' });
+    });
+    // Look up at the tree: where someone faces is not stored.
+    josh.session.send({ type: 'steer', x: 0, y: -1 });
+    run(0.2);
+    josh.session.send({ type: 'steer', x: 0, y: 0 });
+    run(0.5);
+    room.takeChanged();
+    josh.session.send({ type: 'act' });
+    run(0.5);
+    const wishes = (p: typeof josh) => p.events.filter((e) => e.type === 'wish');
+    expect(wishes(josh)).toHaveLength(1);
+    expect(wishes(sam)).toEqual(wishes(josh));
+    expect(room.takeChanged()).toBe(false);
+  });
+
+  it('copes with a host from before the lanterns', () => {
+    let on: Parameters<Parameters<typeof createOnlineSession>[0]['connect']>[0];
+    const session = createOnlineSession({ hello: { key: 'k' }, joined: () => {}, ended: () => {}, connect: (line) => ((on = line), { send: () => {}, close: () => {} }) });
+    const { room } = valley();
+    let hi = '';
+    room.receive({ send: (text) => void (hi ||= text), close: () => {} }, JSON.stringify({ t: 'hello', v: PROTOCOL, name: 'Wren', look: 'plum' }));
+    const old = JSON.parse(hi);
+    delete old.shared.lanterns;
+    on!.open();
+    on!.text(JSON.stringify(old));
+    expect(session.state).toBe('live');
+    expect(session.world.lanterns).toBeNull();
+  });
+
   it('keeps everyone and everything when stored, whoever is there', () => {
     const { room, sam, run } = valley();
     sam.session.send({ type: 'landFish', fish: 'ginger' });

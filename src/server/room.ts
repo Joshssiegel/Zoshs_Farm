@@ -43,7 +43,7 @@ const DIRS: readonly Dir[] = ['down', 'up', 'left', 'right'];
 
 /** Things that happen to a player that everyone gets to see. The rest is told to that player alone. */
 const PUBLIC: readonly WorldEvent['type'][] = [
-  'swing', 'tap', 'felled', 'bop', 'cheered', 'hurt', 'fainted', 'built', 'abed', 'slept', 'befriended', 'levelUp', 'questDone', 'emote', 'said', 'hug', 'arrived', 'left',
+  'swing', 'tap', 'felled', 'bop', 'cheered', 'hurt', 'fainted', 'built', 'abed', 'slept', 'befriended', 'levelUp', 'questDone', 'emote', 'said', 'hug', 'wish', 'arrived', 'left',
 ];
 
 interface Guest {
@@ -118,7 +118,7 @@ export function createRoom(farm: FarmRecord, newKey: () => string, now: () => nu
         said = [...said, { from: e.player, name: world.players[e.player]!.name, text: e.text, at: e.at }].slice(-MAX_SAID);
       }
       if (e.type === 'hurt') guestOf(e.player)!.reach += 40;
-      if (e.type !== 'open' && e.type !== 'swing' && e.type !== 'denied') changed = true;
+      if (e.type !== 'open' && e.type !== 'swing' && e.type !== 'wish' && e.type !== 'denied') changed = true;
     }
     events.push(...happened);
   };

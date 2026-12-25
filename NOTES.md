@@ -1,5 +1,14 @@
 # Notes
 
+## The Lantern Festival (December 2026)
+
+- Finishing the quest moves the clock to 9 pm at once, for everyone, and screens play the evening falling over five seconds. At night the clock is left alone, unless there is hardly any night left.
+- Where every lantern is follows from the clock (`src/logic/lanterns.ts`). The world only stores when the festival began and when its last lantern goes up, so whoever comes in late, or was fishing or indoors, sees the same sky.
+- Everyone who finishes the quest on a shared farm gets the festival. If one is still going, it goes on for longer instead of starting over.
+- Friends are told, never moved. Someone fishing gets a line over the pond, and the toast when they come out. Those napping till evening wake up; those asleep till morning may stay in bed.
+- A wish lantern is an event, not part of the world, so letting one go stores nothing. One let go within four seconds of a friend's rises beside it.
+- With reduced motion, lanterns lift only a little, without swaying, and fade in and out.
+
 ## Playing together (December 2026)
 
 ### Decisions

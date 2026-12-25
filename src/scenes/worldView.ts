@@ -18,6 +18,7 @@ import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
 import { createEffects, drawHeart, drawText } from './effects';
+import { createLanterns } from './lanterns';
 import { canvasPaint, line, type Paint } from './pixels';
 
 /** What the player is holding over the ground while decorating. */
@@ -143,6 +144,7 @@ const variantOf = (x: number, y: number) => {
 export function createWorldView() {
   const ground = createGround();
   const effects = createEffects();
+  const lanterns = createLanterns();
   const followers = new Map<PlayerId, Follower>();
   const yard = new Map<string, YardBird>();
   const shaking = new Map<string, number>();
@@ -208,6 +210,7 @@ export function createWorldView() {
     effects,
     shake: (node: string) => void shaking.set(node, 0.3),
     emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
+    wish: lanterns.release,
     /** Both people hear of a hug, so this may be called twice for one. */
     hug(a: Player, b: Player) {
       const again = hugs.find((g) => (g.left === a.id && g.right === b.id) || (g.left === b.id && g.right === a.id));
@@ -351,6 +354,7 @@ export function createWorldView() {
       for (const thing of things) thing.draw();
       if (map.id === 'valley' && world.festival) drawStrings();
 
+      if (map.id === 'valley') lanterns.draw(ctx, world, cx, cy, w, h, now, still, glows);
       effects.draw(ctx, cx, cy, dt);
       if (!still && map.id === 'valley') drawWeather();
       drawLight();

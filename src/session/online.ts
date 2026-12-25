@@ -99,6 +99,7 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
     if (patch.clock !== undefined) world.clock = patch.clock;
     if (patch.home) world.home = patch.home;
     if (patch.festival !== undefined) world.festival = patch.festival;
+    if (patch.lanterns !== undefined) world.lanterns = patch.lanterns;
     for (const [id, node] of Object.entries(patch.nodes ?? {})) {
       if (node) world.nodes[id] = node;
       else delete world.nodes[id];
@@ -174,7 +175,7 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
   const start = (full: Shared) => {
     // Everything afresh, in case this is a return after some time away.
     glides.clear();
-    Object.assign(world, { nodes: {}, foes: [], wild: [], players: { [me]: self() } });
+    Object.assign(world, { lanterns: null, nodes: {}, foes: [], wild: [], players: { [me]: self() } });
     apply(full);
   };
 
