@@ -26,6 +26,10 @@ const BASE = { skin: '#f6c9a4', legs: '#4a4e78', boots: '#6b4226', mitts: '#fff1
 export const LOOKS: Readonly<Record<LookId | Exclude<NpcId, 'buddy'>, Look>> = {
   berry: { ...BASE, hair: '#8a4627', hairStyle: 'long', hat: { style: 'beanie', color: '#ffd166' }, coat: '#e8647c', scarf: '#63c2b2', mitts: '#63c2b2' },
   pine: { ...BASE, hair: '#43291d', hairStyle: 'short', hat: { style: 'beanie', color: '#8ecae6' }, coat: '#46a36b', scarf: '#d9443f', mitts: '#3d5a80' },
+  plum: { ...BASE, skin: '#8f5f43', hair: '#2b2130', hairStyle: 'bun', hat: null, coat: '#8a62b8', scarf: '#ffd166', mitts: '#ffd166' },
+  honey: { ...BASE, skin: '#d99e74', hair: '#3b2a26', hairStyle: 'short', hat: { style: 'flat', color: '#b5533c' }, coat: '#e6a23c', scarf: '#3d7ea6', mitts: '#7a3b52' },
+  moss: { ...BASE, skin: '#b97f58', hair: '#c46a2e', hairStyle: 'long', hat: { style: 'straw', color: '#e8c56e', band: '#d9443f' }, coat: '#5f8f4e', scarf: '#f7d08a', mitts: '#fff1d6' },
+  sky: { ...BASE, hair: '#e8c56e', hairStyle: 'short', hat: { style: 'beanie', color: '#f2a7b5' }, coat: '#4f8fd0', scarf: '#fff1d6', mitts: '#e8647c' },
   maple: { ...BASE, skin: '#e2a679', hair: '#e8e2ee', hairStyle: 'short', hat: { style: 'top', color: '#7a3b52', band: '#ffd166' }, coat: '#a9483f', scarf: '#ffd166', beard: '#f4f0f7' },
   pearl: { ...BASE, skin: '#b97f58', hair: '#33272a', hairStyle: 'bun', hat: null, coat: '#4f8fb5', scarf: '#fff1d6', apron: '#e9f5f7' },
   nana: { ...BASE, hair: '#d9d3e6', hairStyle: 'bun', hat: null, coat: '#9a6fb0', scarf: '#f2a7b5', apron: '#fff1d6', glasses: true },

@@ -1,5 +1,27 @@
 # Notes
 
+## Playing together (December 2026)
+
+### Decisions
+- Each shared farm is one Durable Object. Phone-to-phone was the other free choice, but then the farm only exists while its owner is playing, and some mobile networks block it.
+- No accounts. The farm's code lets you in, and each player gets a private key that their device remembers. Losing the key (cleared browser data) means coming back as someone new, unless *My link* was saved somewhere.
+- Opening a farm to friends copies the solo farm. The two go their own ways after that.
+- People who are away are not in the world. Time stops when the last one leaves.
+- A phone in the background leaves after about 20 seconds, and one left untouched dozes off after 15 minutes, so forgotten tabs do not use up the free hours.
+- Shared farms are saved within 5 seconds of anything happening, so a deploy or a crash can cost a few seconds.
+- The fishing buddy wears whatever nobody present is wearing.
+
+### Checked
+- Unit tests over a pretend network with delay: walking, cheating, gifts, sleeping, grumps, birds, dropped lines, second devices, storage and nonsense messages.
+- Two headless browsers against Cloudflare's runtime on this computer: inviting, joining, chat, hugs, gifts, sleeping, fishing, a second device, and the host being killed and restarted.
+
+### Not checked
+- Two real phones, or the real internet.
+- There is no way yet to remove someone or change a farm's code.
+- The dock scene still shows the same two anglers, whoever is fishing.
+- Anyone who finds the site can open a farm and use some of the day's free allowance.
+
+
 ## The valley (December 2026)
 
 The fishing game became one activity in a whole world. Where the older notes below disagree with this section, this one is right.

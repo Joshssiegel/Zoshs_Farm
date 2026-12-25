@@ -62,7 +62,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #ffd166; outline-
 #status { position: absolute; top: 0; left: 0; text-align: left; font-size: 13px; line-height: 1.45; pointer-events: none; }
 #hearts { display: block; height: 12px; margin: 2px 0; }
 .coin { display: inline-block; width: 9px; height: 9px; margin-right: 6px; background: #ffd166; border: 2px solid #b9812f; border-radius: 50%; vertical-align: -2px; }
-#tools { position: absolute; top: 0; right: 0; display: flex; gap: 6px; pointer-events: none; }
+#tools { position: absolute; top: 0; right: 0; max-width: calc(100% - 158px); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
 #tools button { min-width: 44px; min-height: 44px; pointer-events: auto; }
 #toasts { position: absolute; top: 84px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .toast {
@@ -76,10 +76,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid #ffd166; outline-
 #act { width: 92px; height: 92px; padding: 0; border-width: 4px; border-radius: 26px; background: #b98252; border-color: var(--edge); font-size: 15px; }
 #act.hot { background: var(--leaf); border-color: var(--leaf-dark); }
 #act:active { transform: translateY(3px); }
+#chat { width: 52px; height: 52px; border-width: 3px; border-radius: 16px; }
+#chat canvas { width: 26px; height: 26px; }
 #ride { width: 62px; height: 62px; padding: 2px; border-width: 3px; border-radius: 18px; background: #bfe3f5; border-color: var(--edge); }
 #ride.on { background: #ffd166; }
 #ride .pic { width: 100%; height: 100%; object-fit: contain; }
-#talk, #shelf { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 460px; text-align: left; padding: 10px; }
+#talk, #shelf, #greet { position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 460px; text-align: left; padding: 10px; }
 #talk .row { margin-top: 10px; justify-content: flex-end; }
 .speech { display: flex; gap: 10px; align-items: flex-start; }
 .speech strong { display: block; color: #a9483f; }
@@ -100,13 +102,32 @@ button:focus-visible, input:focus-visible { outline: 3px solid #ffd166; outline-
 
 #title, #away { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(29, 33, 80, 0.28); }
 #away { background: rgba(29, 33, 80, 0.8); }
-#title .box, #away .box { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 24px; max-width: 320px; }
+#title .box, #title form, #away .box { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px 24px; max-width: 320px; }
+#title form { padding: 0; }
 #title h1 { font-size: 30px; line-height: 1; color: #a9483f; text-shadow: 2px 2px 0 #ffd166; }
 .look { width: 84px; height: 108px; padding: 4px; background: #fff6dc; border: 3px solid var(--line); }
 .look.on { border-color: var(--leaf-dark); background: #d3f0c8; }
 .look .pic { width: 100%; height: 100%; object-fit: contain; }
 /* 16px or more, or iPhones zoom in on it. */
 input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: center; background: #fff; color: var(--ink); border: 2px solid var(--edge); border-radius: 0; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
+
+#title .plain { background: #ecd2a3; color: var(--ink); border-color: var(--line); }
+#title .looks { max-width: 270px; }
+#title .looks.many .look { width: 70px; height: 90px; }
+#title .note { font-weight: 600; font-size: 13px; }
+
+/* Friends. */
+#tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.titled #tags, [data-view='close'] #tags { display: none; }
+.who { position: absolute; left: 0; top: 0; width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 0; }
+.who span { white-space: nowrap; font-size: 12px; line-height: 1; padding: 2px 5px; background: rgba(58, 36, 24, 0.62); color: #fff6dc; }
+.who p { box-sizing: border-box; width: max-content; max-width: 180px; margin-bottom: 4px; padding: 5px 9px; background: #fffaf0; border: 2px solid var(--edge); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+#greet .faces { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
+#greet .faces button { flex: 1; background: #fff6dc; color: var(--ink); border-color: var(--line); }
+#greet .line { display: flex; gap: 8px; }
+#greet input { flex: 1; min-width: 0; width: auto; text-align: left; }
+#line { position: absolute; left: 50%; top: calc(8px + var(--top)); transform: translateX(-50%); padding: 6px 14px; background: #ffd166; border: 2px solid var(--edge); z-index: 1; }
+.code { font-size: 1.25em; letter-spacing: 1px; text-align: center; padding: 10px; background: #fff6dc; border: 2px dashed var(--edge); user-select: all; -webkit-user-select: all; }
 
 /* The big window. */
 #panel {

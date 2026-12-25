@@ -3,7 +3,7 @@ import { canvasPaint, type Paint } from './pixels';
 /** The HUD button icons, drawn on a 10x10 pixel grid. */
 export const ICON_SIZE = 10;
 
-export type IconId = 'fish' | 'sound' | 'muted' | 'book' | 'map' | 'leave' | 'hammer';
+export type IconId = 'fish' | 'sound' | 'muted' | 'book' | 'map' | 'leave' | 'hammer' | 'friends' | 'chat';
 
 const INK = '#fff';
 
@@ -56,6 +56,20 @@ const ICONS: Record<IconId, (b: Paint) => void> = {
     for (let i = 0; i < 5; i++) b(4 - i, i, 2 + i * 2, 1, INK);
     b(1, 5, 8, 5, INK);
     b(4, 6, 2, 4, '#24603d');
+  },
+  friends(b) {
+    // One in front of the other.
+    b(6, 0, 3, 3, '#a9d8b8');
+    b(6, 4, 4, 5, '#a9d8b8');
+    b(1, 1, 4, 3, INK);
+    b(0, 5, 6, 5, INK);
+  },
+  chat(b) {
+    b(1, 1, 8, 5, INK);
+    b(0, 2, 10, 3, INK);
+    b(2, 6, 3, 1, INK);
+    b(2, 7, 1, 1, INK);
+    for (const x of [2, 5, 7]) b(x, 3, 1, 1, '#24603d');
   },
   hammer(b) {
     b(1, 1, 7, 3, INK);

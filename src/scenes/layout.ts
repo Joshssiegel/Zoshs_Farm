@@ -51,6 +51,8 @@ export function createLayout(area: HTMLElement, stage: HTMLElement, resized: (wi
       document.body.dataset.view = next;
       fit();
     },
+    /** Where a grid pixel is on the screen, from the corner of the stage, in CSS pixels. */
+    toScreen: (x: number, y: number) => ({ x: x * unit, y: y * unit }),
     /** The grid pixel under a point on the screen. */
     toGrid(clientX: number, clientY: number) {
       const box = stage.getBoundingClientRect();

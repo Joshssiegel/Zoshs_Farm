@@ -11,14 +11,20 @@ import type { Command } from './commands';
 import { hitFoes } from './foes';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
 import { blocked, fits, mapOf, placedAt } from './space';
-import { center, DOORSTEP, maxHearts, type Player, type World, type WorldEvent } from './state';
+import { center, DOORSTEP, maxHearts, type Player, type PlayerId, type Target, type World, type WorldEvent } from './state';
 import { targetFor } from './targets';
 
 type WithoutPlayer<E> = E extends unknown ? Omit<E, 'player'> : never;
 /** Reports something that happened to, or because of, the player. */
 export type Tell = (event: WithoutPlayer<WorldEvent>) => void;
 
+/** For telling someone other than the player who acted. */
+export type TellTo = (player: Player) => Tell;
+
 export const SWING_SECONDS = 0.32;
+/** How close friends must be for a hug or a present, in pixels. */
+const ARMS_LENGTH = 64;
+export const MAX_SAY = 60;
 
 /** Game minutes until things grow back. */
 const REGROW: Record<NodeKind, number> = { tree: 900, pine: 900, frostpine: 900, rock: 1100, bush: 700, crystal: 1400 };
@@ -85,10 +91,10 @@ function harvest(world: World, id: string, player: Player, tell: Tell): void {
   gain(player, yields[node.kind], tell);
 }
 
-function swing(world: World, player: Player, tell: Tell): void {
+function swing(world: World, player: Player, tellTo: TellTo): void {
   player.swing = SWING_SECONDS;
-  tell({ type: 'swing' });
-  hitFoes(world, player, tell);
+  tellTo(player)({ type: 'swing' });
+  hitFoes(world, player, tellTo);
 }
 
 export function moveTo(player: Player, map: Player['map'], x: number, y: number, dir: Player['dir'], tell: Tell): void {
@@ -97,8 +103,22 @@ export function moveTo(player: Player, map: Player['map'], x: number, y: number,
   tell({ type: 'moved', map });
 }
 
-function act(world: World, player: Player, tell: Tell): void {
+/** Turns to a grump or a tree about to be hit. Returns whether this will be a swing at all. */
+export function squareUp(world: World, player: Player, target: Target | null): boolean {
+  if (target?.type === 'foe') {
+    const foe = world.foes.find((f) => f.id === target.id);
+    if (foe) face(player, foe.x - player.x, foe.y - player.y);
+  } else if (target?.type === 'node') {
+    const [x, y] = target.id.split(',').map(Number) as [number, number];
+    face(player, center(x) - player.x, center(y) - (player.y - 4));
+  } else return target === null;
+  return true;
+}
+
+function act(world: World, player: Player, tellTo: TellTo): void {
+  const tell = tellTo(player);
   if (player.swing > 0) return;
+  player.abed = null;
   const target = targetFor(world, player);
   const dismount = () => {
     if (!player.riding) return;
@@ -107,15 +127,11 @@ function act(world: World, player: Player, tell: Tell): void {
   };
   if (!target || target.type === 'foe') {
     dismount();
-    if (target) {
-      const foe = world.foes.find((f) => f.id === target.id)!;
-      face(player, foe.x - player.x, foe.y - player.y);
-    }
-    swing(world, player, tell);
+    squareUp(world, player, target);
+    swing(world, player, tellTo);
   } else if (target.type === 'node') {
     dismount();
-    const [x, y] = target.id.split(',').map(Number) as [number, number];
-    face(player, center(x) - player.x, center(y) - (player.y - 4));
+    squareUp(world, player, target);
     player.swing = SWING_SECONDS;
     harvest(world, target.id, player, tell);
   } else if (target.type === 'enter') {
@@ -169,17 +185,28 @@ export function cannotPlace(world: World, player: Player, item: FurnitureId, x: 
 const overlaps = (item: FurnitureId, x: number, y: number, tx: number, ty: number) =>
   inRect({ x, y, w: FURNITURE[item].w, h: FURNITURE[item].h }, tx, ty);
 
+/** A friend close enough to touch. */
+function friendNear(world: World, player: Player, id: PlayerId): Player | null {
+  const friend = Object.hasOwn(world.players, id) ? world.players[id]! : null;
+  return friend && friend !== player && friend.map === player.map && Math.hypot(friend.x - player.x, friend.y - player.y) <= ARMS_LENGTH ? friend : null;
+}
+
+export function steer(player: Player, x: number, y: number): void {
+  const size = Math.hypot(x, y);
+  const scale = size > 1 ? 1 / size : 1;
+  player.steer = Number.isFinite(size) ? { x: x * scale, y: y * scale } : { x: 0, y: 0 };
+  if (size > 0) player.abed = null;
+}
+
 /** Carries out one command. Anything not allowed is refused with `denied`, or quietly ignored if it makes no sense. */
-export function carryOut(world: World, player: Player, command: Command, tell: Tell): void {
+export function carryOut(world: World, player: Player, command: Command, tellTo: TellTo): void {
+  const tell = tellTo(player);
   switch (command.type) {
-    case 'steer': {
-      const size = Math.hypot(command.x, command.y);
-      const scale = size > 1 ? 1 / size : 1;
-      player.steer = Number.isFinite(size) ? { x: command.x * scale, y: command.y * scale } : { x: 0, y: 0 };
+    case 'steer':
+      steer(player, command.x, command.y);
       return;
-    }
     case 'act':
-      if (!player.busy) act(world, player, tell);
+      if (!player.busy) act(world, player, tellTo);
       return;
     case 'busy':
       player.busy = command.on;
@@ -213,9 +240,46 @@ export function carryOut(world: World, player: Player, command: Command, tell: T
     case 'sleep': {
       const spot = targetFor(world, player);
       if (spot?.type !== 'bed') return;
-      world.clock = nextTime(world.clock, command.until === 'morning' ? MORNING + 30 : EVENING + 60);
-      player.hearts = maxHearts(player);
-      tell({ type: 'slept' });
+      // Time only skips once everyone is in bed: see `sleepTogether`.
+      player.abed = command.until;
+      if (Object.keys(world.players).length > 1) tell({ type: 'abed', until: command.until });
+      return;
+    }
+    case 'emote':
+      tell({ type: 'emote', emote: command.emote });
+      return;
+    case 'say': {
+      const text = command.text.replace(/\s+/g, ' ').trim().slice(0, MAX_SAY);
+      if (text) tell({ type: 'said', text });
+      return;
+    }
+    case 'hug': {
+      const friend = friendNear(world, player, command.to);
+      if (!friend) return;
+      for (const [a, b] of [[player, friend], [friend, player]] as const) {
+        a.hearts = Math.min(maxHearts(a), a.hearts + 1);
+        tellTo(a)({ type: 'hug', with: b.id });
+      }
+      return;
+    }
+    case 'give': {
+      const friend = friendNear(world, player, command.to);
+      if (!friend) {
+        tell({ type: 'denied', reason: 'They are too far away.' });
+        return;
+      }
+      const { item } = command;
+      const count = Math.min(Math.floor(command.count), item === 'coins' ? player.coins : countOf(player.bag, item));
+      if (!(count > 0)) return;
+      if (item === 'coins') {
+        player.coins -= count;
+        friend.coins += count;
+      } else {
+        addTo(player.bag, item, -count);
+        addTo(friend.bag, item, count);
+      }
+      tell({ type: 'gave', to: friend.id, item, count });
+      tellTo(friend)({ type: 'gift', from: player.id, item, count });
       return;
     }
     case 'build': {
@@ -347,5 +411,17 @@ export function carryOut(world: World, player: Player, command: Command, tell: T
       else bird.meeting = null;
       return;
     }
+  }
+}
+
+/** Skips the night (or the afternoon) once everyone here is in bed. The first alarm wakes them all. */
+export function sleepTogether(world: World, tellTo: TellTo): void {
+  const players = Object.values(world.players);
+  if (players.length === 0 || players.some((p) => !p.abed)) return;
+  world.clock = Math.min(...players.map((p) => nextTime(world.clock, p.abed === 'morning' ? MORNING + 30 : EVENING + 60)));
+  for (const player of players) {
+    player.abed = null;
+    player.hearts = maxHearts(player);
+    tellTo(player)({ type: 'slept' });
   }
 }

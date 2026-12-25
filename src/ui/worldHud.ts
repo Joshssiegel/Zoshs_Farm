@@ -7,11 +7,11 @@ import { setIcon } from '../scenes/icons';
 import { element, h, picture, setText } from './dom';
 
 const ACTIONS: Record<Target['type'], string> = {
-  foe: 'Bop', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', stove: 'Cook', sign: 'Read',
+  foe: 'Bop', player: 'Hi!', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', stove: 'Cook', sign: 'Read',
 };
 
 /** Hearts, clock, coins and the buttons over the world. */
-export function createWorldHud(on: { act(down: boolean): void; ride(): void; journal(): void; map(): void; decorate(): void }) {
+export function createWorldHud(on: { act(down: boolean): void; ride(): void; journal(): void; map(): void; decorate(): void; friends(): void; chat(): void }) {
   const act = element<HTMLButtonElement>('act');
   const ride = element<HTMLButtonElement>('ride');
   const decorate = element<HTMLButtonElement>('decorate');
@@ -28,14 +28,15 @@ export function createWorldHud(on: { act(down: boolean): void; ride(): void; jou
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) act.addEventListener(type, () => on.act(false));
   ride.addEventListener('click', () => on.ride());
-  for (const [id, icon, label, press] of [['journal', 'book', 'Journal', on.journal], ['mapbutton', 'map', 'Map', on.map], ['decorate', 'hammer', 'Decorate', on.decorate]] as const) {
+  for (const [id, icon, label, press] of [['journal', 'book', 'Journal', on.journal], ['mapbutton', 'map', 'Map', on.map], ['decorate', 'hammer', 'Decorate', on.decorate], ['friends', 'friends', 'Friends', on.friends], ['chat', 'chat', 'Say something', on.chat]] as const) {
     const b = element<HTMLButtonElement>(id);
     setIcon(b, icon, label);
     b.addEventListener('click', () => press());
   }
 
   return {
-    show(world: World, me: Player, target: Target | null, canDecorate: boolean) {
+    show(world: World, me: Player, target: Target | null, canDecorate: boolean, shared: boolean) {
+      element('chat').hidden = !shared;
       setText(element('clock'), `${isNight(world.clock) ? '☾' : '☀'} Day ${dayNumber(world.clock)} · ${clockText(world.clock)}`);
       setText(element('coins'), String(me.coins));
       setText(act, target ? ACTIONS[target.type] : 'Swing');

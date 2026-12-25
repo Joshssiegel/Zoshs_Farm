@@ -61,6 +61,14 @@ function worldNotes(event: WorldEvent): readonly Note[] {
       return event.on ? [[700, 0, 0.08], [930, 0.08, 0.08], [1175, 0.16, 0.12]] : [[930, 0, 0.08], [700, 0.08, 0.1]];
     case 'befriended':
       return [[784, 0], [988, 0.1], [1175, 0.2], [1568, 0.32, 0.5]];
+    case 'gift':
+    case 'hug':
+      return [[659, 0, 0.12], [880, 0.1, 0.2]];
+    case 'arrived':
+      return [[587, 0, 0.1], [784, 0.1, 0.1], [988, 0.2, 0.2]];
+    case 'said':
+    case 'emote':
+      return [[784, 0, 0.06]];
     case 'denied':
       return [[196, 0, 0.12, 'triangle']];
     default:

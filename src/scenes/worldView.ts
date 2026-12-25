@@ -15,9 +15,9 @@ import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
 import { mapOf, nodeGrown } from '../world/space';
-import { center, type Player, type PlayerId, type Target, type World } from '../world/state';
-import { createEffects, drawText } from './effects';
-import { canvasPaint, line } from './pixels';
+import { buddyLook, center, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
+import { createEffects, drawHeart, drawText } from './effects';
+import { canvasPaint, line, type Paint } from './pixels';
 
 /** What the player is holding over the ground while decorating. */
 export interface Ghost {
@@ -74,6 +74,35 @@ const LAMP_LIKE: Partial<Record<PropKind, { dy: number; r: number }>> = {
 const STRINGS = [[59, 38, 66, 34], [66, 34, 73, 38], [59, 46, 59, 38], [73, 38, 73, 46], [59, 46, 66, 48], [66, 48, 73, 46]] as const;
 const BULBS = ['#ffd166', '#ff9ab0', '#a5e6ff', '#b8f0a0'];
 
+const EMOTE_SECONDS = 2.4;
+
+/** A little picture in a speech bubble. */
+function drawEmote(ctx: CanvasRenderingContext2D, p: Paint, emote: Emote, x: number, y: number, now: number): void {
+  p(x - 8, y - 16, 17, 13, '#33203f');
+  p(x - 7, y - 15, 15, 11, '#fff6dc');
+  p(x - 1, y - 4, 3, 2, '#33203f');
+  p(x, y - 4, 1, 1, '#fff6dc');
+  const tick = Math.floor(now * 5) % 2;
+  if (emote === 'heart') drawHeart(ctx, x - 3, y - 12 - tick, '#f0607a');
+  else if (emote === 'wave') {
+    const lean = tick ? 1 : -1;
+    p(x - 2, y - 10, 5, 4, '#f2a94f');
+    for (const i of [0, 2, 4]) p(x - 2 + i + lean, y - 13, 1, 3, '#f2a94f');
+    p(x - 4, y - 9, 2, 1, '#f2a94f');
+  } else if (emote === 'laugh') {
+    p(x - 4, y - 13, 9, 7, '#ffd166');
+    p(x - 3, y - 12 + tick, 2, 1, '#33203f');
+    p(x + 2, y - 12 + tick, 2, 1, '#33203f');
+    p(x - 2, y - 10, 5, 2 + tick, '#7a3b52');
+  } else {
+    p(x - 3, y - 8 - tick, 2, 2, '#5b93d8');
+    p(x + 2, y - 9 - tick, 2, 2, '#5b93d8');
+    p(x - 2, y - 13 - tick, 1, 5, '#5b93d8');
+    p(x + 3, y - 14 - tick, 1, 5, '#5b93d8');
+    p(x - 2, y - 14 - tick, 6, 2, '#5b93d8');
+  }
+}
+
 const variantOf = (x: number, y: number) => {
   const r = hash2(x, y, 44);
   // Mostly green, with a few apple, autumn and blossom trees.
@@ -85,6 +114,7 @@ export function createWorldView() {
   const effects = createEffects();
   const followers = new Map<PlayerId, Follower>();
   const shaking = new Map<string, number>();
+  const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let shade: HTMLCanvasElement | null = null;
   let walk = 0;
   let snowing = 0;
@@ -121,6 +151,7 @@ export function createWorldView() {
   return {
     effects,
     shake: (node: string) => void shaking.set(node, 0.3),
+    emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
     get camera() {
       return camera;
     },
@@ -288,7 +319,8 @@ export function createWorldView() {
       /** Birds you have befriended potter about the yard when they are not out with you. */
       function drawYardBirds(): void {
         if (!seen(center(YARD.x + 8), center(YARD.y + 9), 160)) return;
-        const kinds = (Object.keys(me.birds) as BirdId[]).filter((b) => b !== me.companion).slice(0, 8);
+        const everyone = Object.values(world.players);
+        const kinds = [...new Set(everyone.flatMap((p) => Object.keys(p.birds) as BirdId[]))].filter((b) => everyone.every((p) => p.companion !== b)).slice(0, 8);
         kinds.forEach((kind, i) => {
           const t = now / 7 + i * 3.7;
           const leg = Math.floor(t);
@@ -309,7 +341,7 @@ export function createWorldView() {
         const dx = me.x - x;
         const dy = me.y - y;
         const dir = near ? (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down') : glance === 0 ? 'left' : glance === 1 ? 'right' : 'down';
-        const look: keyof typeof LOOKS = id === 'buddy' ? (me.look === 'pine' ? 'berry' : 'pine') : id;
+        const look: keyof typeof LOOKS = id === 'buddy' ? buddyLook(world) : id;
         things.push({ y, draw: () => {
           shadow(x, y, 7);
           stamp(personSprite(look, dir, 0), x, y);
@@ -340,6 +372,16 @@ export function createWorldView() {
         const f = followerOf(world, player, dt);
         if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stride : Math.sin(now * 1.3) > 0.92 ? 3 : 0, f.facing);
         glows.push({ x, y: y - 12, r: 34, cool: true });
+        const head = Math.round(y - cy) - (player.riding && player.companion ? 34 + SEAT[player.companion] : 40) - (player === me ? 0 : 9);
+        const feeling = emotes.get(player.id);
+        if (feeling && (feeling.t -= dt) > 0) marks.push(() => drawEmote(ctx, p, feeling.emote, Math.round(x - cx), head, now));
+        else if (player.abed) marks.push(() => {
+          for (let i = 0; i < 3; i++) {
+            const t = (now * 0.5 + i / 3) % 1;
+            drawText(ctx, 'z', Math.round(x - cx + 14 + t * 10 + Math.sin(t * 6) * 2), Math.round(head + 8 - t * 16), '#c9e6ff');
+          }
+        });
+        else if (player.busy && player !== me) marks.push(() => drawText(ctx, '...'.slice(0, 1 + (Math.floor(now * 2) % 3)), Math.round(x - cx) - 5, head, '#fff6dc'));
         // Blink while safe after a knock.
         if (player.safe > 0 && player.hearts > 0 && Math.floor(now * 12) % 2 && !player.busy && player.safe < 1.2) return;
         things.push({ y, draw: () => {

@@ -5,7 +5,7 @@ import { isFurniture, isItem } from '../logic/items';
 import type { Angler } from '../logic/progress';
 import { FOE_NAMES, QUESTS } from '../logic/quests';
 import { NPCS } from '../logic/townsfolk';
-import { createPlayer, createWorld, DOORSTEP, maxHearts, type Placed, type Player, type PlayerId, type World } from '../world/state';
+import { createPlayer, createWorld, DOORSTEP, LOOK_IDS, maxHearts, type Placed, type Player, type PlayerId, type World } from '../world/state';
 
 export interface Settings {
   muted: boolean;
@@ -39,7 +39,7 @@ export function defaultSave(seed = 1): SaveData {
 
 type Obj = Record<string, unknown>;
 
-function isObject(value: unknown): value is Obj {
+export function isObject(value: unknown): value is Obj {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -60,7 +60,7 @@ function tally<K extends string>(value: unknown, known: (key: string) => boolean
 const within = (table: object) => (key: string) => Object.hasOwn(table, key);
 
 function readPlayer(id: PlayerId, raw: Obj): Player {
-  const fresh = createPlayer(id, typeof raw.name === 'string' ? raw.name.slice(0, 16) : 'Zosh', raw.look === 'berry' ? 'berry' : 'pine');
+  const fresh = createPlayer(id, typeof raw.name === 'string' ? raw.name.slice(0, 16) : 'Zosh', LOOK_IDS.find((l) => l === raw.look) ?? 'pine');
   const birds = tally<keyof typeof BIRDS>(raw.birds, within(BIRDS));
   const companion = typeof raw.companion === 'string' && birds[raw.companion as keyof typeof BIRDS] ? (raw.companion as keyof typeof BIRDS) : null;
   const placed = raw.map === 'valley' && isNumber(raw.x) && isNumber(raw.y) ? { x: raw.x, y: raw.y } : DOORSTEP;
@@ -95,7 +95,7 @@ function readPlayer(id: PlayerId, raw: Obj): Player {
 }
 
 /** The lasting parts of a stored world. Grumps and wild birds are not kept: new ones turn up. */
-function readWorld(raw: Obj): World {
+export function readWorld(raw: Obj): World {
   const world = createWorld(isNumber(raw.seed) ? raw.seed : 1);
   if (isNumber(raw.clock) && raw.clock >= 0) world.clock = raw.clock;
   if (isNumber(raw.grumpBack)) world.grumpBack = raw.grumpBack;

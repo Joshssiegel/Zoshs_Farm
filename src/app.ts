@@ -16,29 +16,47 @@ import { bindPresses, bindWalking, quietSurface, type Shortcut } from './scenes/
 import type { Layout } from './scenes/layout';
 import { createSound } from './scenes/sound';
 import { createWorldView } from './scenes/worldView';
+import { askAbout, lineTo, shareFarm } from './session/host';
+import { createOnlineSession, type OnlineOptions, type OnlineSession } from './session/online';
 import { createLocalSession, myself, type Session } from './session/session';
+import type { Goodbye } from './session/wire';
+import { readCode, type FarmList, type Membership } from './state/farms';
 import { addPlayer, type SaveData, type Settings } from './state/save';
 import type { SaveSlot } from './state/saveSlot';
 import { createDecorator } from './ui/decorate';
-import { element } from './ui/dom';
+import { element, setText } from './ui/dom';
+import { friendsPages, givePages, sharePages } from './ui/friends';
+import { createGreeter } from './ui/greet';
 import { journalPages, TABS } from './ui/journal';
 import { createPanel } from './ui/panel';
 import { benchPages, offerPages, shopPages, stovePages } from './ui/shops';
+import { createTags } from './ui/tags';
 import { createTalk, type Choice } from './ui/talk';
-import { showTitle } from './ui/title';
+import { createTitle } from './ui/title';
 import { createWorldHud } from './ui/worldHud';
 import { questView } from './world/act';
 import { inRect, mapNodeKind, TILE, waterAt, YARD } from './world/map';
 import { facing, targetFor } from './world/targets';
-import { createPlayer, createWorld, type LookId, type Target, type WorldEvent } from './world/state';
+import { buddyLook, createPlayer, createWorld, type LookId, type PlayerId, type Target, type WorldEvent } from './world/state';
 
 /** Seconds between saves while things are happening, and when nothing much is. */
 const SAVE_SOON = 1.5;
 const SAVE_ANYWAY = 12;
 const FADE_MS = 260;
+/** How long a shared farm waits for someone who has put the game away, or the phone down. */
+const REST_AFTER_MS = 20_000;
+const DOZE_AFTER_MS = 15 * 60_000;
+
+const GOODBYES: Record<Goodbye, [title: string, text: string]> = {
+  elsewhere: ['You are playing somewhere else', 'Your farmer is on another screen, so this one is having a rest.'],
+  full: ['The farm is full', 'There is no room for one more just now. Try again in a while.'],
+  unknown: ['The farm does not know you', 'Ask for a new invitation.'],
+  old: ['There is a newer version', 'Load the game again to get it.'],
+  broken: ['The line got tangled', 'Load the game again to go back.'],
+};
 
 /** Ties the world, the mini-games and the windows together. It decides what is on screen, never what the rules are. */
-export function createApp(slot: SaveSlot, layout: Layout) {
+export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
   const surface = element('game');
   const fade = element('fade');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -46,6 +64,11 @@ export function createApp(slot: SaveSlot, layout: Layout) {
   const view = createWorldView();
 
   let session: Session = save.me ? createLocalSession(save.world, save.me) : previewSession('pine');
+  /** The shared farm being played, or being travelled to. */
+  let online: OnlineSession | null = null;
+  let farm: Membership | null = null;
+  let dozing = false;
+  let touchedAt = Date.now();
   let playing = false;
   let away = false;
   let activity: Activity | null = null;
@@ -64,7 +87,12 @@ export function createApp(slot: SaveSlot, layout: Layout) {
   const talk = createTalk(settled);
   const decorator = createDecorator(() => session, settled);
   const card = createCard();
-  const walkable = () => playing && !away && !activity && !changing && !panel.open && !talk.open;
+  const tags = createTags(layout.toScreen);
+  const greeter = createGreeter({
+    emote: (emote) => session.send({ type: 'emote', emote }),
+    say: (text) => session.send({ type: 'say', text }),
+  });
+  const walkable = () => playing && !away && !activity && !changing && !panel.open && !talk.open && !greeter.open;
 
   const journal = (tab: number) => {
     if (!playing || away || talk.open) return;
@@ -92,6 +120,8 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     journal: () => shortcut('journal'),
     map: () => shortcut('map'),
     decorate: () => shortcut('decorate'),
+    friends: () => shortcut('friends'),
+    chat: () => shortcut('chat'),
   });
 
   quietSurface(surface);
@@ -121,7 +151,90 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     else if (s === 'decorate') {
       if (decorator.open) decorator.close();
       else if (canPlace()) decorator.start();
+    } else if (s === 'friends') friends();
+    else if (s === 'chat') {
+      if (farm) greeter.show();
     } else journal(s === 'map' ? TABS.map : TABS.quests);
+  }
+
+  function friends(): void {
+    if (farm) panel.show('Friends', friendsPages(session, farm, (text) => worldHud.toast(text)));
+    else panel.show('Friends', sharePages(() => void openToFriends()));
+  }
+
+  let sharing = false;
+  /** Puts a copy of this farm online and moves into it. */
+  async function openToFriends(): Promise<void> {
+    if (sharing) return;
+    sharing = true;
+    const made = await shareFarm(save);
+    sharing = false;
+    if (!made) {
+      worldHud.toast('Could not reach the internet. Your farm is fine; try again later.');
+      panel.close();
+      return;
+    }
+    const mine: Membership = { ...made, farm: myself(session).name };
+    farms.add(mine);
+    panel.close();
+    store();
+    playing = false;
+    document.body.classList.add('titled');
+    travel(made.code, { key: made.key }, () => friends());
+  }
+
+  /** Goes to a shared farm. The title card covers the wait. */
+  function travel(code: string, hello: OnlineOptions['hello'], arrived: () => void = () => {}): void {
+    title.wait('Walking over...', () => {
+      online?.close();
+      online = null;
+      title.home();
+    });
+    online?.close();
+    const going = createOnlineSession({
+      connect: lineTo(code),
+      hello,
+      joined(info) {
+        farm = { code, ...info };
+        farms.add(farm);
+        history.replaceState(null, '', location.pathname + location.search);
+        session = going;
+        begin();
+        arrived();
+      },
+      ended(why) {
+        if (why === 'unknown') farms.forget(code);
+        const [heading, text] = GOODBYES[why];
+        if (session === going) stepAside(heading, text);
+        else {
+          online = null;
+          title.home(`${heading}. ${text}`);
+        }
+      },
+    });
+    online = going;
+  }
+
+  /** Off the title card and into the world. */
+  function begin(): void {
+    title.hide();
+    playing = true;
+    touchedAt = Date.now();
+    day = dayNumber(session.world.clock);
+    dirty = true;
+    document.body.classList.remove('titled');
+  }
+
+  /** A friend is standing right there. */
+  function greet(id: PlayerId): void {
+    const friend = session.world.players[id];
+    if (!friend) return;
+    talk.say(friend.name, portrait(friend.look), friend.busy ? 'Looks busy, but has time for you.' : 'Right here beside you.', [
+      { label: 'Hug', act: () => session.send({ type: 'hug', to: id }) },
+      { label: 'Give', act: () => panel.show('Give', givePages(session, id, friend)) },
+      { label: 'Wave', act: () => session.send({ type: 'emote', emote: 'wave' }) },
+      { label: 'Bye!', act() {} },
+    ]);
   }
 
   function act(): void {
@@ -138,6 +251,11 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     hud.showMuted(save.settings.muted);
     panel.refresh();
     dirty = true;
+  }
+
+  function blink(): void {
+    fade.classList.add('snap');
+    requestAnimationFrame(() => requestAnimationFrame(() => fade.classList.remove('snap')));
   }
 
   /** Darkens the screen, runs `swap` unseen, and lightens again. */
@@ -177,6 +295,7 @@ export function createApp(slot: SaveSlot, layout: Layout) {
   function open(t: Target): void {
     const me = myself(session);
     if (t.type === 'npc') meet(t.id);
+    else if (t.type === 'player') greet(t.id);
     else if (t.type === 'sign') talk.say('Sign', null, t.text, [{ label: 'OK', act() {} }]);
     else if (t.type === 'bench') panel.show('Workbench', benchPages(session));
     else if (t.type === 'stove') panel.show('Stove', stovePages(session));
@@ -189,10 +308,15 @@ export function createApp(slot: SaveSlot, layout: Layout) {
         }), 0, cancel);
       }));
     } else if (t.type === 'bed') {
-      const until = (when: 'morning' | 'evening') => () => through(() => session.send({ type: 'sleep', until: when }));
+      const others = Object.keys(session.world.players).length > 1;
+      const until = (when: 'morning' | 'evening') => () => {
+        const sleep = () => session.send({ type: 'sleep', until: when });
+        if (others) sleep();
+        else through(sleep);
+      };
       const choices: Choice[] = [{ label: 'Sleep till morning', act: until('morning') }];
       if (!isNight(session.world.clock)) choices.push({ label: 'Nap till evening', act: until('evening') });
-      talk.say(me.map === 'house' ? 'Your bed' : 'Your tent', null, 'Blankets, a pillow, and nowhere to be.', [...choices, { label: 'Not yet', act() {} }]);
+      talk.say(me.map === 'house' ? 'Your bed' : 'Your tent', null, others ? 'Time skips ahead once everyone here is tucked in.' : 'Blankets, a pillow, and nowhere to be.', [...choices, { label: 'Not yet', act() {} }]);
     }
   }
 
@@ -207,7 +331,7 @@ export function createApp(slot: SaveSlot, layout: Layout) {
   function meet(id: NpcId): void {
     const me = myself(session);
     const npc = NPCS[id];
-    const face = portrait(id === 'buddy' ? (me.look === 'pine' ? 'berry' : 'pine') : id);
+    const face = portrait(id === 'buddy' ? buddyLook(session.world) : id);
     const quest = questFor(id, me.quests, questView(session.world, me));
     const visit = me.chats[id] ?? 0;
     session.send({ type: 'chat', npc: id });
@@ -235,7 +359,51 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     }
   }
 
+  const nameOf = (id: PlayerId) => session.world.players[id]?.name ?? 'Someone';
+
+  /** What a blow does to a tree or a rock, whoever strikes it. */
+  function chip(node: string, felled: boolean): void {
+    view.shake(node);
+    const [x, y] = node.split(',').map(Number) as [number, number];
+    const kind = mapNodeKind(node);
+    const stony = kind === 'rock' || kind === 'crystal';
+    view.effects.bits(x * TILE + 8, y * TILE + (stony ? 4 : -8), stony ? ['#c9c5cf', '#a9a5b3', '#ffffff'] : kind === 'frostpine' ? ['#ffffff', '#6fb0ad'] : ['#7fc077', '#5aa364', '#f2a94f'], felled ? 22 : 14);
+    if (felled) view.effects.puff(x * TILE + 8, y * TILE + 8);
+  }
+
+  /** The parts of the news that look the same whoever they happened to. */
+  function witness(e: WorldEvent): void {
+    const who = session.world.players[e.player];
+    const outside = !activity && myself(session).map === 'valley';
+    const near = who !== undefined && who.map === myself(session).map && !activity;
+    if ((e.type === 'tap' || e.type === 'felled') && outside) chip(e.node, e.type === 'felled');
+    else if (e.type === 'bop' && outside) view.effects.bits(e.x, e.y - 10, ['#fff6dc', '#ffd166'], 12);
+    else if (e.type === 'cheered' && outside) {
+      view.effects.puff(e.x, e.y - 8);
+      view.effects.hearts(e.x, e.y - 14);
+    } else if (e.type === 'emote') view.emote(e.player, e.emote);
+    else if (e.type === 'said') tags.say(e.player, e.text);
+    else if ((e.type === 'hug' || e.type === 'slept') && near) view.effects.hearts(who.x, who.y - 30);
+  }
+
+  /** What friends are up to. */
+  function overhear(e: WorldEvent): void {
+    if (e.type === 'arrived') worldHud.toast(`${e.name} is here!`);
+    else if (e.type === 'left') worldHud.toast(`${e.name} went home.`);
+    else if (e.type === 'abed') worldHud.toast(`${nameOf(e.player)} is in bed. Sleep too, and it will be ${e.until}.`);
+    else if (e.type === 'built') worldHud.toast(`${nameOf(e.player)} built the ${HOME_TIERS[e.tier]!.name.toLowerCase()}!`);
+    else if (e.type === 'befriended' && e.first) worldHud.toast(`${nameOf(e.player)} befriended the ${BIRDS[e.bird].name}!`, birdImage(e.bird));
+    else if (e.type === 'said' && activity) worldHud.toast(`${nameOf(e.player)}: ${e.text}`);
+    else if (e.type !== 'said' && e.type !== 'emote') return;
+    sound.world([e]);
+    panel.refresh();
+  }
+
   function hear(events: readonly WorldEvent[]): void {
+    for (const e of events) {
+      witness(e);
+      if (e.player !== session.me) overhear(e);
+    }
     const mine = events.filter((e) => e.player === session.me);
     if (mine.length === 0) return;
     sound.world(mine);
@@ -250,22 +418,7 @@ export function createApp(slot: SaveSlot, layout: Layout) {
           if (activity || panel.open || talk.open) break;
           view.effects.gain(me.x, me.y - 34, e.item, e.count);
           break;
-        case 'tap':
-        case 'felled': {
-          view.shake(e.node);
-          const [x, y] = e.node.split(',').map(Number) as [number, number];
-          const kind = mapNodeKind(e.node);
-          const stony = kind === 'rock' || kind === 'crystal';
-          view.effects.bits(x * TILE + 8, y * TILE + (stony ? 4 : -8), stony ? ['#c9c5cf', '#a9a5b3', '#ffffff'] : kind === 'frostpine' ? ['#ffffff', '#6fb0ad'] : ['#7fc077', '#5aa364', '#f2a94f'], e.type === 'felled' ? 22 : 14);
-          if (e.type === 'felled') view.effects.puff(x * TILE + 8, y * TILE + 8);
-          break;
-        }
-        case 'bop':
-          view.effects.bits(e.x, e.y - 10, ['#fff6dc', '#ffd166'], 12);
-          break;
         case 'cheered':
-          view.effects.puff(e.x, e.y - 8);
-          view.effects.hearts(e.x, e.y - 14);
           if (e.kind === 'bigGrump') worldHud.toast(`The ${FOE_NAMES[e.kind]} actually smiled!`);
           break;
         case 'healed':
@@ -281,8 +434,7 @@ export function createApp(slot: SaveSlot, layout: Layout) {
         case 'moved':
           decorator.close();
           view.effects.clear();
-          fade.classList.add('snap');
-          requestAnimationFrame(() => requestAnimationFrame(() => fade.classList.remove('snap')));
+          blink();
           break;
         case 'built':
           panel.close();
@@ -303,8 +455,17 @@ export function createApp(slot: SaveSlot, layout: Layout) {
           worldHud.toast(`Quest done: ${QUESTS[e.quest].title}`);
           if (e.quest === 'festival') worldHud.toast('The lanterns are lit. Come and see them at night!');
           break;
+        case 'abed':
+          worldHud.toast(`Tucked in. It will be ${e.until} once everyone is.`);
+          break;
         case 'slept':
-          view.effects.hearts(me.x, me.y - 30);
+          blink();
+          break;
+        case 'gave':
+          worldHud.toast(`You gave ${nameOf(e.to)} ${gift(e.item, e.count)}.`);
+          break;
+        case 'gift':
+          worldHud.toast(`${nameOf(e.from)} gave you ${gift(e.item, e.count)}!`, e.item === 'coins' ? null : itemImage(e.item));
           break;
         case 'befriended':
           if (e.first) worldHud.toast(`${BIRDS[e.bird].name} will carry you now.`, birdImage(e.bird));
@@ -327,9 +488,14 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     if (!slot.write(save) && !slot.owned()) stepAside();
   }
 
-  /** Another tab has the farm now. */
-  function stepAside(): void {
+  /** Something else has the farm now, or nobody is looking. */
+  function stepAside(heading = 'The farm is open somewhere else', text = 'It is being played in another tab, so this one is having a rest.', back = 'Play here instead'): void {
     if (away) return;
+    if (online && !dozing) online.close();
+    greeter.close();
+    setText(element('awaytitle'), heading);
+    setText(element('awaytext'), text);
+    setText(element('takeback'), back);
     away = true;
     walking.release();
     panel.close(true);
@@ -337,20 +503,45 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     element('away').hidden = false;
   }
 
-  element('takeback').addEventListener('click', () => window.location.reload());
+  element('takeback').addEventListener('click', () => {
+    if (!dozing) {
+      window.location.reload();
+      return;
+    }
+    dozing = away = false;
+    touchedAt = Date.now();
+    element('away').hidden = true;
+    online?.wake();
+  });
+  for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => void (touchedAt = Date.now()), { capture: true });
+  // A link to a farm, opened while the game is already open here.
+  window.addEventListener('hashchange', () => {
+    if (readCode(location.hash)) window.location.reload();
+  });
+  let resting = 0;
   window.addEventListener('storage', () => {
     if (!slot.owned()) stepAside();
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) store();
-    else if (!slot.owned()) stepAside();
+    window.clearTimeout(resting);
+    if (document.hidden) {
+      store();
+      resting = window.setTimeout(() => online?.rest(), REST_AFTER_MS);
+      return;
+    }
+    if (!slot.owned()) stepAside();
+    else if (!dozing) online?.wake();
   });
   window.addEventListener('pagehide', store);
 
   layout.show('world');
   document.body.classList.add('titled');
-  showTitle(save.me ? myself(session) : null, {
-    preview: (look) => void (session = previewSession(look)),
+  const title = createTitle({
+    solo: save.me ? myself(session) : null,
+    farms: () => farms.all(),
+    preview: (look) => {
+      if (!save.me) session = previewSession(look);
+    },
     start(name, look) {
       if (!save.me) {
         const fresh = save.past !== null;
@@ -359,21 +550,51 @@ export function createApp(slot: SaveSlot, layout: Layout) {
         if (fresh) worldHud.toast('Your fish came with you. They are in your bag.');
         talk.say('A new start', null, `Welcome to the valley, ${name}! This plot is yours. Follow the road east to Mistletoe Hollow and look for people with a ! over their heads. The pond is just south.`, [{ label: 'Let’s go!', act() {} }]);
       }
-      playing = true;
-      day = dayNumber(session.world.clock);
-      dirty = true;
-      document.body.classList.remove('titled');
+      begin();
     },
+    visit: (to) => travel(to.code, { key: to.key }),
+    join: (code, name, look) => travel(code, { name, look }, () => {
+      talk.say('A new neighbour', null, `Welcome to ${farm!.farm}’s farm, ${name}! The house and yard belong to everyone here. Follow the road east to Mistletoe Hollow and look for people with a ! over their heads. The pond is just south.`, [{ label: 'Let’s go!', act() {} }]);
+    }),
+    adopt,
+    ask: askAbout,
   });
+
+  /** A link for one of your own devices: remembers the farm, then offers to go there. */
+  function adopt(code: string, key: string): void {
+    void askAbout(code).then((found) => {
+      if (found && found !== 'missing') farms.add({ code, key, farm: found.farm });
+      title.home(found === null ? 'Could not reach the farm. Are you online?' : found === 'missing' ? 'There is no farm with that code.' : '');
+    });
+  }
+
+  const link = readCode(location.hash);
+  if (link?.key) {
+    history.replaceState(null, '', location.pathname + location.search);
+    adopt(link.code, link.key);
+    title.home();
+  } else if (link) title.invited(link.code);
+  else title.home();
 
   return {
     /** In the middle of something a reload would spoil. */
     get busy() {
-      return changing || panel.open || talk.open || (activity !== null && !activity.idle);
+      return changing || panel.open || talk.open || greeter.open || (activity !== null && !activity.idle);
     },
 
     update(dt: number): void {
       if (away) return;
+      // On the way to a shared farm, the title card is still up.
+      if (online && session !== online) online.tick(dt);
+      if (online && playing && Date.now() - touchedAt > DOZE_AFTER_MS) {
+        dozing = true;
+        stepAside('You dozed off', 'The farm is still here whenever you are.', 'Wake up');
+        online.rest();
+        return;
+      }
+      const line = element('line');
+      line.hidden = !(playing && online?.state === 'lost');
+      setText(line, 'Finding the way back...');
       const busy = !walkable();
       if (busy !== wasBusy) {
         wasBusy = busy;
@@ -389,7 +610,7 @@ export function createApp(slot: SaveSlot, layout: Layout) {
       hear(session.tick(dt));
       activity?.update(Math.min(dt, 0.1));
       target = targetFor(session.world, myself(session));
-      if (!activity) worldHud.show(session.world, myself(session), decorator.open ? null : target, canPlace() && !decorator.open);
+      if (!activity) worldHud.show(session.world, myself(session), decorator.open ? null : target, canPlace() && !decorator.open, farm !== null);
 
       if (dayNumber(session.world.clock) !== day) {
         day = dayNumber(session.world.clock);
@@ -402,8 +623,14 @@ export function createApp(slot: SaveSlot, layout: Layout) {
     draw(ctx: CanvasRenderingContext2D, width: number, height: number, now: number, dt: number): void {
       if (activity) activity.draw(ctx, now);
       else view.draw(ctx, width, height, session.world, session.me, now, dt, playing && !decorator.open ? target : null, decorator.ghost(), reduced.matches);
+      if (!activity) tags.show(session.world, session.me, view.camera, dt);
     },
   };
+}
+
+/** "3 Wood", or "20 coins". */
+function gift(item: ItemId | 'coins', count: number): string {
+  return item === 'coins' ? `${count} coins` : `${count} ${itemInfo(item).name}`;
 }
 
 /** A farm to look at behind the title, before there is a player. */

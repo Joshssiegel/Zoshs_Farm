@@ -7,6 +7,8 @@ const BACKGROUND = '#1d2150';
 export default defineConfig({
   // Relative asset paths, so the build works from a GitHub Pages subpath.
   base: './',
+  // Shared farms, if `npm run dev:farms` is running beside this.
+  server: { proxy: { '/farms': { target: 'http://127.0.0.1:8787', ws: true } } },
   plugins: [
     // Builds only: there is no service worker under `npm run dev`.
     VitePWA({

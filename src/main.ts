@@ -5,6 +5,7 @@ import { keepUpdated } from './pwa';
 import { GameScene } from './scenes/GameScene';
 import { createLayout } from './scenes/layout';
 import { browserStore } from './state/browserStore';
+import { createFarmList } from './state/farms';
 import { createSaveSlot } from './state/saveSlot';
 import './style.css';
 import { element } from './ui/dom';
@@ -12,7 +13,7 @@ import { element } from './ui/dom';
 const scene = new GameScene(() => app);
 const layout = createLayout(element('safe'), element('stage'), (width, height) => scene.resize(width, height));
 const tabId = Math.random().toString(36).slice(2);
-const app = createApp(createSaveSlot(browserStore, tabId, () => Math.floor(Math.random() * 2 ** 32)), layout);
+const app = createApp(createSaveSlot(browserStore, tabId, () => Math.floor(Math.random() * 2 ** 32)), layout, createFarmList(browserStore));
 
 new Phaser.Game({
   type: Phaser.AUTO,

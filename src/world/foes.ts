@@ -3,7 +3,7 @@ import { TOOL_POWER } from '../logic/crafting';
 import type { Bag } from '../logic/items';
 import type { FoeId } from '../logic/quests';
 import { roll } from '../logic/random';
-import { gain, gainXp, type Tell } from './act';
+import { gain, gainXp, type TellTo } from './act';
 import { biomeAt, GLADE, T, terrainAt, TILE } from './map';
 import { fits, mapOf, slide } from './space';
 import { center, type Foe, type Player, type World } from './state';
@@ -37,12 +37,13 @@ const SAFE_SECONDS = 1.2;
 const GRUMP_REST_MINUTES = 1440;
 
 export function makeFoe(world: World, kind: FoeId, x: number, y: number): Foe {
-  return { id: world.nextId++, kind, x, y, homeX: x, homeY: y, hp: FOES[kind].hp, mode: 'wander', t: 0, vx: 0, vy: 0, hurt: 0 };
+  return { id: world.nextId++, kind, x, y, homeX: x, homeY: y, hp: FOES[kind].hp, mode: 'wander', t: 0, vx: 0, vy: 0, hurt: 0, by: [] };
 }
 
 /** Every grump within reach and not behind the player takes a bop. */
-export function hitFoes(world: World, player: Player, tell: Tell): void {
+export function hitFoes(world: World, player: Player, tellTo: TellTo): void {
   if (player.map !== 'valley') return;
+  const tell = tellTo(player);
   const ahead = facing(player);
   for (const foe of [...world.foes]) {
     const dx = foe.x - player.x;
@@ -52,6 +53,7 @@ export function hitFoes(world: World, player: Player, tell: Tell): void {
     if (distance > FOE_REACH + (foe.kind === 'bigGrump' ? 8 : 0) || (distance > 12 && (dx * ahead.x + dy * ahead.y) / distance < 0.2)) continue;
     foe.hp -= TOOL_POWER[player.tools]!;
     foe.hurt = 0.25;
+    if (!foe.by.includes(player.id)) foe.by.push(player.id);
     tell({ type: 'bop', foe: foe.id, x: foe.x, y: foe.y });
     if (foe.hp > 0) {
       const shove = foe.kind === 'bigGrump' ? 3 : 12;
@@ -62,10 +64,14 @@ export function hitFoes(world: World, player: Player, tell: Tell): void {
     }
     world.foes = world.foes.filter((f) => f !== foe);
     if (foe.kind === 'bigGrump') world.grumpBack = world.clock + GRUMP_REST_MINUTES;
-    player.shooed[foe.kind] = (player.shooed[foe.kind] ?? 0) + 1;
     tell({ type: 'cheered', kind: foe.kind, x: foe.x, y: foe.y });
-    gain(player, def.drops(() => roll(world)), tell);
-    gainXp(player, def.xp, tell);
+    for (const id of foe.by) {
+      const helper = world.players[id];
+      if (!helper) continue;
+      helper.shooed[foe.kind] = (helper.shooed[foe.kind] ?? 0) + 1;
+      gain(helper, def.drops(() => roll(world)), tellTo(helper));
+      gainXp(helper, def.xp, tellTo(helper));
+    }
   }
 }
 

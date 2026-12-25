@@ -33,6 +33,10 @@ export function targetFor(world: World, player: Player): Target | null {
     }
   };
 
+  // Friends come after anything else in reach, so nobody gets in the way of the work.
+  for (const p of Object.values(world.players)) {
+    if (p !== player && p.map === player.map) consider({ type: 'player', id: p.id }, 12 + Math.hypot(p.x - px, p.y - 4 - py) / 2, 24);
+  }
   if (player.map === 'house') {
     const bed = bedAt(world.home.tier);
     consider({ type: 'bed' }, gap(px, py, bed.x, bed.y, 1, 2), 10);

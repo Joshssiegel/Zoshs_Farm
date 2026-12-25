@@ -60,8 +60,8 @@ export function bindPresses(surface: HTMLElement, active: () => boolean, onPress
 const WALK_KEYS: Record<string, readonly [number, number]> = {
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
 };
-export type Shortcut = 'act' | 'ride' | 'journal' | 'map' | 'decorate';
-const SHORTCUTS: Record<string, Shortcut> = { Space: 'act', KeyE: 'act', KeyR: 'ride', KeyI: 'journal', KeyJ: 'journal', KeyM: 'map', KeyB: 'decorate' };
+export type Shortcut = 'act' | 'ride' | 'journal' | 'map' | 'decorate' | 'chat' | 'friends';
+const SHORTCUTS: Record<string, Shortcut> = { Space: 'act', KeyE: 'act', KeyR: 'ride', KeyI: 'journal', KeyJ: 'journal', KeyM: 'map', KeyB: 'decorate', KeyT: 'chat', KeyF: 'friends' };
 
 /** How far a finger moves before it is a stick and not a tap, and for full speed, in CSS pixels. */
 const STICK_START = 9;

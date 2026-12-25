@@ -39,6 +39,8 @@
       </div>
     </div>
 
+    <!-- Names and speech, over the people they belong to. -->
+    <div id="tags"></div>
     <!-- Over the world. -->
     <div id="ui">
       <div id="status" class="box">
@@ -47,25 +49,29 @@
         <div><i class="coin"></i><span id="coins"></span></div>
       </div>
       <div id="tools">
+        <button type="button" class="icon" id="friends"></button>
         <button type="button" class="icon" id="journal"></button>
         <button type="button" class="icon" id="mapbutton"></button>
         <button type="button" class="icon" id="decorate" hidden></button>
       </div>
       <div id="toasts" aria-live="polite"></div>
       <div id="actions">
+        <button type="button" class="icon" id="chat" hidden></button>
         <button type="button" id="ride" hidden></button>
         <button type="button" id="act">Swing</button>
       </div>
       <div id="talk" class="box" role="dialog" aria-label="Conversation" hidden></div>
       <div id="shelf" class="box" hidden></div>
+      <form id="greet" class="box" aria-label="Say something" hidden></form>
     </div>
+    <div id="line" role="status" hidden></div>
     <div id="stick" hidden><div></div></div>
     <div id="fade"></div>
     <div id="title" hidden></div>
     <div id="away" hidden>
       <div class="box">
-        <h1>The farm is open somewhere else</h1>
-        <p>It is being played in another tab, so this one is having a rest.</p>
+        <h1 id="awaytitle">The farm is open somewhere else</h1>
+        <p id="awaytext">It is being played in another tab, so this one is having a rest.</p>
         <button type="button" class="big" id="takeback">Play here instead</button>
       </div>
     </div>

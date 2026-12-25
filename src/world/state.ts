@@ -14,7 +14,11 @@ import { HOUSE_DOOR, TILE, type MapId } from './map';
 
 export type PlayerId = string;
 export type Dir = 'down' | 'up' | 'left' | 'right';
-export type LookId = 'berry' | 'pine';
+/** The farmers to choose from. The first two are the anglers on the dock. */
+export const LOOK_IDS = ['pine', 'berry', 'plum', 'honey', 'moss', 'sky'] as const;
+export type LookId = (typeof LOOK_IDS)[number];
+export type Emote = 'wave' | 'heart' | 'laugh' | 'music';
+export const EMOTES: readonly Emote[] = ['wave', 'heart', 'laugh', 'music'];
 
 export interface Player {
   id: PlayerId;
@@ -30,6 +34,8 @@ export interface Player {
   moving: boolean;
   /** In a menu or a mini-game: stands still, and grumps leave them be. */
   busy: boolean;
+  /** Tucked in and waiting for everyone else, until then. */
+  abed: 'morning' | 'evening' | null;
   hearts: number;
   coins: number;
   xp: number;
@@ -69,6 +75,8 @@ export interface Foe {
   vx: number;
   vy: number;
   hurt: number;
+  /** Everyone who has bopped it. They all share in the thanks. */
+  by: PlayerId[];
 }
 
 export interface WildBird {
@@ -121,7 +129,8 @@ export type WorldEvent = { player: PlayerId } & (
   | { type: 'felled'; node: string }
   | { type: 'bop'; foe: number; x: number; y: number }
   | { type: 'cheered'; kind: FoeId; x: number; y: number }
-  | { type: 'hurt' }
+  /** `x` and `y` are the knock, in pixels per second. */
+  | { type: 'hurt'; x: number; y: number }
   | { type: 'fainted' }
   | { type: 'healed'; hearts: number }
   | { type: 'levelUp'; level: number }
@@ -134,7 +143,16 @@ export type WorldEvent = { player: PlayerId } & (
   | { type: 'riding'; on: boolean }
   | { type: 'questStarted'; quest: QuestId }
   | { type: 'questDone'; quest: QuestId }
+  | { type: 'abed'; until: 'morning' | 'evening' }
   | { type: 'slept' }
+  | { type: 'emote'; emote: Emote }
+  | { type: 'said'; text: string }
+  | { type: 'hug'; with: PlayerId }
+  | { type: 'gave'; to: PlayerId; item: ItemId | 'coins'; count: number }
+  | { type: 'gift'; from: PlayerId; item: ItemId | 'coins'; count: number }
+  /** Only in a shared farm. */
+  | { type: 'arrived'; name: string }
+  | { type: 'left'; name: string }
   | { type: 'landed'; fish: FishId; count: number }
   | { type: 'befriended'; bird: BirdId; first: boolean }
   | { type: 'birdLeft'; bird: BirdId }
@@ -145,6 +163,7 @@ export type WorldEvent = { player: PlayerId } & (
 /** What the action button would do. */
 export type Target =
   | { type: 'foe'; id: number }
+  | { type: 'player'; id: PlayerId }
   | { type: 'npc'; id: NpcId }
   | { type: 'bird'; id: number; kind: BirdId }
   | { type: 'node'; id: string }
@@ -167,7 +186,7 @@ export const DOORSTEP = { x: center(HOUSE_DOOR.x), y: center(HOUSE_DOOR.y) + 4 }
 
 export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
   return {
-    id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false,
+    id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false, abed: null,
     hearts: 5, coins: 20, xp: 0, caught: {}, bag: {}, tools: 0, birds: {}, meals: {}, tastes: {}, companion: null,
     riding: false, quests: {}, shooed: {}, chats: {}, swing: 0, safe: 0, push: { x: 0, y: 0, t: 0 },
   };
@@ -178,4 +197,10 @@ export function createWorld(seed: number): World {
     clock: 8 * 60, seed: seed >>> 0, nextId: 1, players: {}, home: { tier: 0, placed: [] }, nodes: {}, foes: [], wild: [],
     grumpBack: 0, festival: false,
   };
+}
+
+/** What the fishing buddy by the pond wears: something nobody here is wearing. */
+export function buddyLook(world: World): LookId {
+  const worn = Object.values(world.players).map((p) => p.look);
+  return (['berry', 'pine', ...LOOK_IDS] as const).find((look) => !worn.includes(look)) ?? 'berry';
 }

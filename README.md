@@ -1,6 +1,6 @@
 # Zosh's Farm
 
-A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little valley, build it up into a farmhouse, help the people of Mistletoe Hollow, cheer up grumps, catch fish, and use the fish to befriend birds big enough to ride. It can be added to the home screen and, once deployed over HTTPS, played offline. There is no server and no account.
+A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little valley, build it up into a farmhouse, help the people of Mistletoe Hollow, cheer up grumps, catch fish, and use the fish to befriend birds big enough to ride. It can be added to the home screen and, once deployed over HTTPS, played offline. There are no accounts. Play alone on your own device, or open the farm to friends with a link.
 
 ## How to play
 
@@ -18,6 +18,17 @@ A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little va
 - **Birds:** walk up to one and offer a fish. Hold to reach out, and let go when it looks at you. Every bird loves one kind of fish, likes a few and dislikes one, which changes the chance it stays. A bird that eats a fish it does not dislike and leaves is 8% more likely to stay next time. Rarer birds are faster to ride.
 - **Grumps** wobble before they pounce, so step aside. If you run out of hearts you wake up at home with everything you had.
 - A day lasts 12 minutes. Sleep in your bed to skip to morning, or nap until evening.
+
+### Together
+
+Tap the **friends** button (F) and choose **Open my farm to friends**. That puts a copy of your farm online and gives you a link to send. Whoever opens it picks a name and a look, and can come back whenever they like, whether you are there or not.
+
+- **Shared:** the house, yard, trees, grumps, clock and festival. **Your own:** bag, coins, birds, quests and level.
+- Walk up to a friend and press **Hi!** to hug or give them something. The speech button (T) is for waving and talking.
+- Everyone who bops a grump gets its thanks. The night skips once everyone there is in bed.
+- **My link** (in the friends window) opens the farm as you on your other devices. On an iPhone the home screen app counts as another device: choose *Join a friend's farm* there and paste it.
+- Anyone with the invite link can come in, build and move furniture, so only send it to people you trust. Up to eight can be there at once.
+- The farm on your device stays as it was, as a separate solo farm.
 
 ## Requirements
 
@@ -100,6 +111,12 @@ jobs:
         uses: actions/deploy-pages@v5
 ```
 
+### Cloudflare Workers
+
+This is where the game lives now, and the only one of these that can run shared farms. `wrangler.jsonc` describes it: the game's files, plus one Durable Object class for the farms. With the repository connected in the dashboard, every push to `main` builds (`npm run build`) and deploys (`npx wrangler deploy`).
+
+It fits the [free plan](https://developers.cloudflare.com/durable-objects/platform/pricing/): 13,000 GB-s a day is about 28 hours of farms being open, and two people walking non-stop use about 3,600 of the 100,000 daily requests an hour. Past a limit, shared farms stop until midnight UTC. Solo play does not depend on any of it.
+
 ### Cloudflare Pages
 
 Works with private repositories too. The free plan allows 500 builds a month ([limits](https://developers.cloudflare.com/pages/platform/limits/)). Cloudflare now suggests Workers for new projects, but Pages is still supported and is enough for this. ([Official steps](https://developers.cloudflare.com/pages/get-started/git-integration/))
@@ -128,7 +145,7 @@ Open it once from the new icon while online, then it works without a connection.
 
 In the browser's `localStorage`, under the key `zoshsFarm.save`, a moment after anything happens.
 
-- It belongs to one browser on one device. Two phones have two separate saves, and nothing syncs.
+- This is the solo farm. It belongs to one browser on one device, and nothing syncs. Shared farms are stored by Cloudflare instead, and the device keeps only the keys to them, under `zoshsFarm.farms`.
 - On iPhone the home screen app and Safari keep **separate** saves.
 - A different address (for example moving from GitHub to Cloudflare) starts a fresh save.
 - Clearing website data deletes it. Safari may also delete it after about a week of Safari use without visiting the game; a home screen app is counted separately ([WebKit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)).
@@ -141,7 +158,8 @@ In the browser's `localStorage`, under the key `zoshsFarm.save`, a moment after 
 |---|---|
 | `src/logic/` | Rules and data as pure functions: fish, birds, items, recipes, quests, people, the mini-games |
 | `src/world/` | The living world: the map, players, grumps and wild birds, and the one function that moves it on (`step` in `sim.ts`) |
-| `src/session/` | The only doorway between the screen and the world |
+| `src/session/` | The only doorway between the screen and the world, on this device or over the network |
+| `src/server/` | The host of shared farms |
 | `src/state/` | Saving and loading |
 | `src/art/` | Every sprite, drawn in code |
 | `src/scenes/` | What is on the canvas, input and sound |
@@ -150,14 +168,15 @@ In the browser's `localStorage`, under the key `zoshsFarm.save`, a moment after 
 
 `logic` and `world` never touch the DOM or Phaser, which is what the tests rely on.
 
-### Ready for more players
+### Playing together
 
-Nothing networked is built, but the world already holds any number of players, and the rules treat them all alike.
+- The screen never changes the world. It sends **commands** (`src/world/commands.ts`) and reads the world and its **events** back, through a `Session`. `session.ts` runs the world on the device; `online.ts` talks to a host.
+- The host is a `Room` (`src/server/room.ts`) running the same `step` as the solo game. `src/server/worker.ts` puts one Room in a Cloudflare Durable Object for each farm, stores it, and stops its clock when everyone has gone.
+- Each phone walks its own player and reports where it is, so walking never lags. The host checks that it was possible and decides everything else. It sends out only what changed, at most ten times a second (`src/session/wire.ts`).
+- The host does take a phone's word for which fish it landed. That is fine among friends, and would have to change for a farm open to strangers.
+- Raise `PROTOCOL` in `wire.ts` when an older version of the game could no longer follow.
 
-- The screen never changes the world. It sends **commands** (`src/world/commands.ts`), small JSON messages such as `{ type: 'steer', x, y }` or `{ type: 'feedBird', ... }`, and reads the world and its **events** back.
-- `step(world, orders, dt)` runs all the rules, chance included, with no screen or storage. It can run on a phone or in a server.
-- Playing together means writing a second `Session` (see `src/session/session.ts`) that sends commands to a host and takes the world from its replies. Each person has their own bag, birds and quests; the house, yard and trees are shared.
-- Still to decide then: where the host runs, smoothing over network delay, and who may move the clock by sleeping.
+To try it locally: `npm run build`, then `npm run dev:farms`, and open http://localhost:8787 in two different browsers. `npm run dev` passes `/farms` on to it too.
 
 ## Adding things
 

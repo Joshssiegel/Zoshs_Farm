@@ -1,14 +1,11 @@
 import type { Command } from '../world/commands';
-import { stockFoes } from '../world/foes';
-import { step, type Order } from '../world/sim';
+import { step, stockUp, type Order } from '../world/sim';
 import type { Player, PlayerId, World, WorldEvent } from '../world/state';
-import { stockWildBirds } from '../world/wildBirds';
 
 /**
  * The only way the screen touches the world: read it, send commands, and collect what happened.
- * Playing together would be a second implementation of this, sending `Command`s to a host that runs
- * the same `step` and taking `world` and events from its replies. Nothing that uses a session would
- * need to change.
+ * The local one below runs the simulation right here. The one in `online.ts` sends the commands to
+ * a host that runs the same simulation for everyone in a shared farm.
  */
 export interface Session {
   readonly me: PlayerId;
@@ -21,11 +18,7 @@ export interface Session {
 
 /** One player, one device: the simulation runs right here. */
 export function createLocalSession(world: World, me: PlayerId): Session {
-  // Fill the woods before anyone looks.
-  for (let i = 0; i < 400; i++) {
-    stockFoes(world);
-    stockWildBirds(world);
-  }
+  stockUp(world);
   let orders: Order[] = [];
   return {
     me,
