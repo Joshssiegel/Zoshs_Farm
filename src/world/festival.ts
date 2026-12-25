@@ -1,6 +1,6 @@
-import { isNight } from '../logic/clock';
+import { isNight, nextTime } from '../logic/clock';
 import { FESTIVAL_MINUTES, festivalTime } from '../logic/lanterns';
-import type { TellTo } from './act';
+import { WAKING, type TellTo } from './act';
 import { maxHearts, type Player, type World } from './state';
 
 /** Game minutes between one person's wish lanterns: a couple of seconds, to light the next. */
@@ -16,10 +16,9 @@ export function holdFestival(world: World, tellTo: TellTo): void {
   world.clock = festivalTime(before);
   const going = world.lanterns && world.lanterns.until > world.clock ? world.lanterns.from : world.clock;
   world.lanterns = { from: going, until: world.clock + FESTIVAL_MINUTES };
-  if (world.clock === before) return;
-  // Anyone napping till evening has slept long enough. Whoever wants to sleep till morning may.
+  // Whoever is in bed wakes if the time they wanted has come and gone. The rest may sleep on.
   for (const player of Object.values(world.players)) {
-    if (player.abed !== 'evening') continue;
+    if (!player.abed || nextTime(before, WAKING[player.abed]) > world.clock) continue;
     player.abed = null;
     player.hearts = maxHearts(player);
     tellTo(player)({ type: 'slept' });

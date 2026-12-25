@@ -3,7 +3,10 @@ import { darkness, dayNumber, EVENING, isNight } from '../src/logic/clock';
 import { addWish, duskClock, fallsDark, FESTIVAL_MINUTES, festivalLanterns, festivalTime, LANTERN_SECONDS, lanternAt, type Lantern } from '../src/logic/lanterns';
 import { NPC_IDS, NPCS, smallTalk } from '../src/logic/townsfolk';
 import { readWorld } from '../src/state/save';
+import { makeFoe } from '../src/world/foes';
+import { getMap } from '../src/world/map';
 import { step } from '../src/world/sim';
+import { fits } from '../src/world/space';
 import { createPlayer, createWorld, type Player, type WorldEvent } from '../src/world/state';
 import { targetFor } from '../src/world/targets';
 
@@ -59,6 +62,38 @@ describe('the Lantern Festival', () => {
     expect(events.filter((e) => e.type === 'slept').map((e) => e.player)).toEqual(['Sam']);
     expect(world.players.Sam).toMatchObject({ abed: null, hearts: 5 });
     expect(world.players.Wren!.abed).toBe('morning');
+  });
+
+  it('loses nobody anything when it skips the day, just before morning', () => {
+    const { world, send, wait } = farm(29 * HOUR, 'Zosh', 'Sam', 'Wren');
+    world.home.tier = 3;
+    ready(world.players.Zosh!);
+    Object.assign(world.players.Sam!, { abed: 'morning', hearts: 2 });
+    const wren = world.players.Wren!;
+    // Wren is far off with a bird, on the stump of a tree, beside a grump.
+    const stump = getMap('valley', 3).nodes.find((n) => n.kind === 'tree' && n.x < 60 && n.y > 60)!;
+    Object.assign(wren, { x: stump.x * 16 + 8, y: stump.y * 16 + 12, busy: true });
+    world.nodes = { [stump.id]: { hits: 0, back: 30 * HOUR }, '1,1': { hits: 3, back: 0 } };
+    world.wild = [{ id: 900, kind: 'robin', x: wren.x + 20, y: wren.y, toX: wren.x, toY: wren.y, facing: 1, rest: 1, stay: 90, meeting: 'Wren' }];
+    world.foes = [makeFoe(world, 'grumpkin', wren.x + 120, wren.y)];
+    const foe = world.foes[0]!.id;
+    const before = JSON.stringify([wren.bag, wren.hearts, wren.x, wren.y]);
+    const events = send('Zosh', { type: 'finishQuest', quest: 'festival' });
+    expect(world.clock).toBe(24 * HOUR + EVENING + 60);
+    // Sam's morning has been and gone, so Sam is up, rested, and in time for the lanterns.
+    expect(events.filter((e) => e.type === 'slept').map((e) => e.player)).toEqual(['Sam']);
+    expect(world.players.Sam).toMatchObject({ abed: null, hearts: 5 });
+    wait(3);
+    expect(world.wild.find((b) => b.id === 900)?.meeting).toBe('Wren');
+    expect(world.foes.some((f) => f.id === foe)).toBe(true);
+    expect(world.nodes).toEqual({ '1,1': { hits: 3, back: 0 } });
+    expect(JSON.stringify([wren.bag, wren.hearts, wren.x, wren.y])).toBe(before);
+    // The tree grew back around Wren, who can walk out of it.
+    expect(fits(world, 'valley', wren.x, wren.y)).toBe(false);
+    send('Wren', { type: 'busy', on: false });
+    send('Wren', { type: 'steer', x: 1, y: 0 });
+    wait(1);
+    expect(fits(world, 'valley', wren.x, wren.y)).toBe(true);
   });
 
   it('goes on for longer, without a jump, if a friend finishes during it', () => {
@@ -144,6 +179,23 @@ describe('wish lanterns', () => {
     expect(targetFor(world, world.players.Zosh!)).toEqual({ type: 'wish' });
     world.players.Zosh!.dir = 'right';
     expect(targetFor(world, world.players.Zosh!)).toEqual({ type: 'player', id: 'Sam' });
+  });
+
+  it('leave the benches by the tree for sitting on', () => {
+    const { world, send } = farm(22 * HOUR, 'Zosh', 'Sam');
+    world.festival = true;
+    const me = world.players.Zosh!;
+    // In front of the bench to the left of the tree, and then on it.
+    Object.assign(me, { x: 63 * 16 + 8, y: 42 * 16, dir: 'up' });
+    expect(targetFor(world, me)).toEqual({ type: 'seat', x: 62, y: 40 });
+    send('Zosh', { type: 'act' });
+    expect(targetFor(world, me)).toEqual({ type: 'stand' });
+    Object.assign(world.players.Sam!, { x: 62 * 16 + 8, y: 42 * 16, dir: 'up' });
+    send('Sam', { type: 'act' });
+    expect(targetFor(world, me)).toEqual({ type: 'player', id: 'Sam' });
+    send('Zosh', { type: 'stand' });
+    Object.assign(me, BY_TREE);
+    expect(targetFor(world, me)).toEqual({ type: 'wish' });
   });
 
   const wish = (by: string, x: number, at: number): Lantern & { by: string } => ({ by, x, y: 700, at, paper: 1 });

@@ -27,6 +27,8 @@ export const SWING_SECONDS = 0.32;
 /** How close friends must be for a hug or a present, in pixels. */
 const ARMS_LENGTH = 64;
 export const MAX_SAY = 60;
+/** When people get up, by what they went to bed for. */
+export const WAKING = { morning: MORNING + 30, evening: EVENING + 60 } as const;
 
 /** Game minutes until things grow back. */
 const REGROW: Record<NodeKind, number> = { tree: 900, pine: 900, frostpine: 900, rock: 1100, bush: 700, crystal: 1400 };
@@ -446,7 +448,7 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
 export function sleepTogether(world: World, tellTo: TellTo): void {
   const players = Object.values(world.players);
   if (players.length === 0 || players.some((p) => !p.abed)) return;
-  world.clock = Math.min(...players.map((p) => nextTime(world.clock, p.abed === 'morning' ? MORNING + 30 : EVENING + 60)));
+  world.clock = Math.min(...players.map((p) => nextTime(world.clock, WAKING[p.abed!])));
   for (const player of players) {
     player.abed = null;
     player.hearts = maxHearts(player);

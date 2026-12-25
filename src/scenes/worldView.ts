@@ -369,7 +369,7 @@ export function createWorldView() {
       for (const thing of things) thing.draw();
       if (map.id === 'valley' && world.festival) drawStrings();
 
-      if (map.id === 'valley') lanterns.draw(ctx, world, cx, cy, w, h, now, still, glows);
+      if (map.id === 'valley') lanterns.draw(ctx, world, cx, cy, w, h, now, still, glows, [...spots.values(), ...map.npcs.map((n) => ({ x: center(n.x), y: n.y * TILE + 14 }))]);
       effects.draw(ctx, cx, cy, dt);
       if (!still && map.id === 'valley') drawWeather();
       drawLight();
