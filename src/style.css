@@ -124,9 +124,14 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
 /* Friends. */
 #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .titled #tags, [data-view='close'] #tags { display: none; }
-.who { position: absolute; left: 0; top: 0; width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 0; }
-.who span { white-space: nowrap; font-size: 12px; line-height: 1; padding: 2px 5px; background: rgba(58, 36, 24, 0.62); color: #fff6dc; }
-.who p { box-sizing: border-box; width: max-content; max-width: 180px; margin-bottom: 4px; padding: 5px 9px; background: #fffaf0; border: 2px solid var(--edge); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+/* `tagLayout.ts` says where each goes. */
+#tags > * { position: absolute; left: 0; top: 0; }
+#tags span { white-space: nowrap; font-size: 12px; line-height: 1; padding: 2px 5px; background: rgba(58, 36, 24, 0.62); color: #fff6dc; }
+/* Narrow enough for two side by side on the smallest phone. */
+#tags p { box-sizing: border-box; width: max-content; max-width: min(180px, 42vw); padding: 5px 9px; background: #fffaf0; border: 2px solid var(--edge); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+#tags .mine { background: #d3f0c8; }
+/* Points at whoever is speaking. */
+#tags .near::after { content: ''; position: absolute; left: var(--tail); bottom: -6px; width: 4px; height: 4px; margin-left: -6px; background: inherit; border: 2px solid var(--edge); border-top: 0; }
 #greet {
   position: absolute; left: calc(8px + var(--left)); right: calc(8px + var(--right)); bottom: calc(10px + var(--bottom));
   margin: 0 auto; max-width: 460px; text-align: left; padding: 10px;

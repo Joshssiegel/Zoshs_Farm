@@ -7,6 +7,8 @@ import type { Player, Target, World } from './state';
 /** How far the player can reach, in pixels, from a point just in front of them. */
 const REACH = 15;
 export const FOE_REACH = 30;
+/** A bop sends a grump out of reach. It stays what the player is aiming at until it is this far off. */
+const FOE_CLOSE = 48;
 
 export function facing(player: Player): { x: number; y: number } {
   return { down: { x: 0, y: 1 }, up: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[player.dir];
@@ -38,7 +40,7 @@ export function targetFor(world: World, player: Player): Target | null {
     for (const foe of world.foes) {
       const distance = Math.hypot(foe.x - player.x, foe.y - player.y);
       // A grump in reach comes before anything else.
-      if (distance <= FOE_REACH) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
+      if (distance <= (foe.by.includes(player.id) ? FOE_CLOSE : FOE_REACH)) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
     }
   };
 

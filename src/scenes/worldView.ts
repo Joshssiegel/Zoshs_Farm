@@ -10,7 +10,7 @@ import { bedSprite, candleSprite, furnitureSprite, propSprite } from '../art/thi
 import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
 import { FURNITURE, type FurnitureId } from '../logic/items';
-import { questFor } from '../logic/quests';
+import { questFor, type FoeId } from '../logic/quests';
 import { hash2 } from '../logic/random';
 import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
@@ -20,6 +20,7 @@ import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
 import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
+import { cheerAt, cheerSprite, wayOut, type Cheer } from './cheers';
 import { createEffects, drawHeart, drawText } from './effects';
 import { createLamplight } from './lamplight';
 import { canvasPaint, line, type Paint } from './pixels';
@@ -142,6 +143,7 @@ export function createWorldView() {
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let hugs: Hug[] = [];
+  let cheers: Cheer[] = [];
   const lamplight = createLamplight();
   /** How far each player is drawn from where they stand, on the way to a seat or back. */
   const shifts = new Map<PlayerId, { x: number; y: number }>();
@@ -220,6 +222,10 @@ export function createWorldView() {
     effects,
     shake: (node: string) => void shaking.set(node, 0.3),
     emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
+    /** A grump has cheered up, thanks to someone standing at `fromX`. */
+    cheer(world: World, kind: FoeId, x: number, y: number, fromX: number) {
+      cheers.push({ kind, x, y, way: wayOut(x, y, fromX, (tx, ty) => fits(world, 'valley', tx, ty)), since: null, hearts: 0 });
+    },
     /** Both people hear of a hug, so this may be called twice for one. */
     hug(a: Player, b: Player) {
       if (shareSeat(a, b)) {
@@ -342,6 +348,7 @@ export function createWorldView() {
           if (foe.mode === 'windup') marks.push(() => drawText(ctx, '!', Math.round(foe.x - cx) - 1, Math.round(foe.y - cy) - (big ? 58 : 36), '#ffd166'));
           if (foe.kind !== 'grumpkin') glows.push({ x: foe.x, y: foe.y - 8, r: big ? 40 : 18 });
         }
+        drawCheers();
         for (const bird of world.wild) {
           if (!seen(bird.x, bird.y)) continue;
           const hopping = bird.rest <= 0 && !bird.meeting;
@@ -425,6 +432,28 @@ export function createWorldView() {
           }
         } });
         if (tier === 3) glows.push({ x, y: y - 40, r: 46 });
+      }
+
+      function drawCheers(): void {
+        cheers = cheers.filter((cheer) => {
+          const look = cheerAt(cheer.kind, cheer.way, now - (cheer.since ??= now), still);
+          if (!look) return false;
+          const big = cheer.kind === 'bigGrump';
+          const x = cheer.x + look.dx;
+          const y = cheer.y + look.dy;
+          if (look.hearts > cheer.hearts) {
+            cheer.hearts = look.hearts;
+            effects.heart(x + (look.hearts % 2 ? -1 : 1) * (big ? 14 : 6), y - (big ? 40 : 22));
+          }
+          things.push({ y, draw: () => {
+            ctx.globalAlpha = look.alpha;
+            shadow(x, y, big ? 18 : 9);
+            figure(cheerSprite(cheer.kind, look), x, y - look.up);
+            ctx.globalAlpha = 1;
+          } });
+          if (cheer.kind !== 'grumpkin') glows.push({ x, y: y - 8, r: (big ? 40 : 18) * look.alpha });
+          return true;
+        });
       }
 
       function drawBird(kind: BirdId, x: number, y: number, pose: BirdPose, dir: Dir): void {
