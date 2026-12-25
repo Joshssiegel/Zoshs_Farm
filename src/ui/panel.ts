@@ -31,7 +31,9 @@ export function createPanel(changed: () => void) {
       });
       return tab;
     }));
-    body.replaceChildren(...pages[current]!.render());
+    const parts = pages[current]!.render();
+    // A page that is built only once is left where it is, so rows inside it stay scrolled as they were.
+    if (parts.length !== body.childNodes.length || parts.some((part, i) => part !== body.childNodes[i])) body.replaceChildren(...parts);
     body.scrollTop = top;
   };
 

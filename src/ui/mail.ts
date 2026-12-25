@@ -32,7 +32,8 @@ export function createMail(panel: Panel, getSession: () => Session, on: { toast(
   /** The note that is on its way to the mailbox. */
   let sending: string | null = null;
   /** The paper on screen, if it is. */
-  let paper: { sent(): void; refused(reason: string): void } | null = null;
+  let paper: { shown(): boolean; sent(): void; refused(reason: string): void } | null = null;
+  let tidy: (() => void) | null = null;
 
   function read(letter: Letter): void {
     const me = myself(getSession());
@@ -137,6 +138,8 @@ export function createMail(panel: Panel, getSession: () => Session, on: { toast(
     });
     draw();
     const mine = {
+      // The window can be shut without a word, when the game is put away.
+      shown: () => panel.open && form.isConnected,
       sent: () => panel.close(),
       refused(reason: string) {
         draw();
@@ -144,9 +147,11 @@ export function createMail(panel: Panel, getSession: () => Session, on: { toast(
       },
     };
     // Built once, so that nothing typed is lost when the window is drawn again.
-    const done = makeRoom();
+    tidy?.();
+    tidy = makeRoom();
     panel.show('A note', [{ tab: 'Note', render: () => [form] }], 0, () => {
-      done();
+      tidy?.();
+      tidy = null;
       if (paper === mine) paper = null;
     });
     paper = mine;
@@ -173,6 +178,7 @@ export function createMail(panel: Panel, getSession: () => Session, on: { toast(
     hear(e: Extract<WorldEvent, { type: 'noteLeft' | 'noteRefused' }>): void {
       if (e.id !== sending) return;
       sending = null;
+      if (!paper?.shown()) paper = null;
       if (e.type === 'noteLeft') {
         draft = null;
         on.toast(`Your note is in the mailbox for ${e.name}.`);
