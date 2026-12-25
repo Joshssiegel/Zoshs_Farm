@@ -1,4 +1,5 @@
 import { happyFoeSprite, foeSprite, type FoePose } from '../art/foes';
+import { newCanvas, type Sprite } from '../art/sprite';
 import type { FoeId } from '../logic/quests';
 
 /**
@@ -87,13 +88,18 @@ export function wayOut(x: number, y: number, fromX: number, clear: (x: number, y
   return ways.find((way) => [0.25, 0.5, 0.75, 1].every((k) => clear(x + way.x * CHEER_WALK * k, y + way.y * CHEER_WALK * k))) ?? null;
 }
 
-/** Draws one with its feet at a point on the screen, leaning over from the ground up. */
-export function drawCheer(ctx: CanvasRenderingContext2D, kind: FoeId, look: CheerLook, x: number, y: number): void {
+/** Room beside the sprite for it to lean into. */
+const LEAN = 10;
+
+/** One as it looks now, leaning over from the ground up. */
+export function cheerSprite(kind: FoeId, look: CheerLook): Sprite {
   const s = look.flash ? foeSprite(kind, look.pose, true) : happyFoeSprite(kind, look.pose);
-  const left = Math.round(x) - s.ax;
-  const top = Math.round(y) - s.ay - look.up;
+  if (look.lean === 0) return s;
+  const image = newCanvas(s.w + LEAN * 2, s.h);
+  const c = image.getContext('2d')!;
   for (let row = 0; row < s.h; row += 2) {
     const shift = Math.round(look.lean * Math.max(0, 1 - row / s.ay));
-    ctx.drawImage(s.image, 0, row, s.w, 2, left + shift, top + row, s.w, 2);
+    c.drawImage(s.image, 0, row, s.w, 2, LEAN + shift, row, s.w, 2);
   }
+  return { ...s, image, w: image.width, ax: s.ax + LEAN };
 }

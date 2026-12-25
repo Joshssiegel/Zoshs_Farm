@@ -18,7 +18,7 @@ import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
 import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
-import { cheerAt, drawCheer, wayOut, type Cheer } from './cheers';
+import { cheerAt, cheerSprite, wayOut, type Cheer } from './cheers';
 import { createEffects, drawHeart, drawText } from './effects';
 import { createLamplight } from './lamplight';
 import { canvasPaint, line, type Paint } from './pixels';
@@ -443,7 +443,7 @@ export function createWorldView() {
           things.push({ y, draw: () => {
             ctx.globalAlpha = look.alpha;
             shadow(x, y, big ? 18 : 9);
-            drawCheer(ctx, cheer.kind, look, x - cx, y - cy);
+            figure(cheerSprite(cheer.kind, look), x, y - look.up);
             ctx.globalAlpha = 1;
           } });
           if (cheer.kind !== 'grumpkin') glows.push({ x, y: y - 8, r: (big ? 40 : 18) * look.alpha });
