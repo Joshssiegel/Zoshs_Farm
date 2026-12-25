@@ -86,6 +86,8 @@ const HUG_LEAST = 0.8;
 /** Seconds between hearts over two people on one seat, and how high up each seat is, in pixels. */
 const SEAT_HEARTS = 5;
 const SEAT_RISE = { bench: 0, sofa: 3, chair: 3 } as const;
+/** How far out from a seat's tiles a bird settles, clear of the arms. */
+const SEAT_SIDE = { bench: 16, sofa: 11, chair: 11 } as const;
 
 /** Two people in each other's arms. Only for show: neither has really moved. */
 interface Hug {
@@ -196,7 +198,7 @@ export function createWorldView() {
     // Beside a seat, on its owner's side of it.
     const seat = seatOf(world, player);
     const right = seat && seat.places > 1 && player.seat!.place === seat.places - 1;
-    const dx = (seat ? (right ? (seat.x + seat.places) * TILE + 11 : seat.x * TILE - 11) : player.x) - f.x;
+    const dx = (seat ? (right ? (seat.x + seat.places) * TILE + SEAT_SIDE[seat.kind] : seat.x * TILE - SEAT_SIDE[seat.kind]) : player.x) - f.x;
     const dy = (seat ? (seat.y + 1) * TILE + 1 : player.y) - f.y;
     const distance = Math.hypot(dx, dy);
     f.moving = distance > (seat ? 1 : f.moving ? 24 : 32);
@@ -380,6 +382,7 @@ export function createWorldView() {
       effects.draw(ctx, cx, cy, dt);
       if (!still && map.id === 'valley') drawWeather();
       drawLight();
+      effects.draw(ctx, cx, cy, dt, true);
       for (const mark of marks) mark();
       if (ghost) drawGhost(ghost);
       else drawPointer();
@@ -575,8 +578,9 @@ export function createWorldView() {
         else if (left) {
           const wait = (fondness.get(player.id) ?? 1) - dt;
           fondness.set(player.id, wait > 0 ? wait : SEAT_HEARTS);
-          if (wait < -0.5) effects.hearts(x + 8, y - 38);
-          else if (wait <= 0) effects.heart(x + 8, y - 40);
+          // From above their name tags.
+          if (wait < -0.5) effects.hearts(x + 8, y - 56, true);
+          else if (wait <= 0) effects.heart(x + 8, y - 56, true);
         }
         // Now and then a foot swings.
         const kick = Math.floor(now * 3 + hash2(player.seat!.x, player.seat!.place, 3) * 20) % 16;

@@ -10,8 +10,8 @@ import { center, createPlayer, createWorld, type Placed, type Player } from '../
 import { targetFor } from '../src/world/targets';
 
 /** The bench west of the big tree, and in front of each end of it. */
-const BENCH = { x: 62, y: 40 };
-const FRONT = [{ x: center(62), y: center(41) }, { x: center(63), y: center(41) }] as const;
+const BENCH = { x: 61, y: 40 };
+const FRONT = [{ x: center(61), y: center(41) }, { x: center(62), y: center(41) }] as const;
 
 function square(...changes: Partial<Player>[]) {
   const world = createWorld(5);
@@ -32,7 +32,7 @@ describe('sitting down', () => {
     run(1, [0, ACT]);
     expect(me!.seat).toEqual({ ...BENCH, place: 1 });
     expect(me).toMatchObject(FRONT[1]);
-    expect(seenAt(world, me!)).toEqual({ x: center(63), y: 41 * 16 - 1 });
+    expect(seenAt(world, me!)).toEqual({ x: center(62), y: 41 * 16 - 1 });
     expect(targetFor(world, me!)).toEqual({ type: 'stand' });
     run(0, [0, ACT]);
     expect(me!.seat).toBeNull();
@@ -79,6 +79,48 @@ describe('sitting down', () => {
     expect(people.map((p) => p.seat !== null)).toEqual([true, true, false]);
     run(0, [2, { type: 'hug', to: 'p0' }]);
     expect(people.map((p) => p.seat !== null)).toEqual([false, true, false]);
+  });
+
+  it.each(['bench', 'sofa'] as const)('lets two on one %s hug and give, though they came to it from opposite ends', (kind) => {
+    const map = kind === 'bench' ? 'valley' : 'house';
+    const seat = kind === 'bench' ? BENCH : { x: 5, y: 5 };
+    const { world, people: [one, two], run } = square(
+      { map, x: seat.x * 16 - 19, y: center(seat.y), dir: 'right' },
+      { map, x: (seat.x + 2) * 16 + 19, y: center(seat.y), dir: 'left' },
+    );
+    if (kind === 'sofa') world.home = { tier: 2, placed: [{ item: 'sofa', map, ...seat }] };
+    run(0, [0, ACT], [1, ACT]);
+    expect([one!.seat, two!.seat]).toEqual([{ ...seat, place: 0 }, { ...seat, place: 1 }]);
+    expect(two!.x - one!.x).toBeGreaterThan(64);
+    expect(run(0, [0, { type: 'hug', to: 'p1' }]).filter((e) => e.type === 'hug')).toHaveLength(2);
+    expect(run(0, [1, { type: 'give', to: 'p0', item: 'coins', count: 5 }]).map((e) => e.type)).toEqual(['gave', 'gift']);
+    expect([one!.coins, two!.coins]).toEqual([25, 15]);
+    // Once one of them is up, they are too far apart again.
+    one!.seat = null;
+    expect(run(0, [0, { type: 'give', to: 'p1', item: 'coins', count: 5 }])).toMatchObject([{ type: 'denied' }]);
+  });
+
+  it('takes a double tap for one, but a step gets you up at once', () => {
+    const { people: [me], run } = square(FRONT[0], FRONT[1]);
+    run(0.2, [0, ACT]);
+    expect(run(0.1, [0, ACT])).toEqual([]);
+    expect(me!.seat).not.toBeNull();
+    run(0, [0, { type: 'steer', x: 0, y: 1 }]);
+    run(1 / 60);
+    expect(me!.seat).toBeNull();
+    run(1, [0, { type: 'steer', x: 0, y: 0 }]);
+    Object.assign(me!, FRONT[0], { dir: 'up' });
+    run(0.5, [0, ACT]);
+    run(0, [0, ACT]);
+    expect(me!.seat).toBeNull();
+  });
+
+  it('does not open a chat with whoever is there already at a double tap', () => {
+    const { run } = square(FRONT[0], FRONT[1]);
+    run(1, [1, ACT]);
+    run(0.2, [0, ACT]);
+    expect(run(0.3, [0, ACT])).toEqual([]);
+    expect(run(0, [0, ACT])).toMatchObject([{ type: 'open', target: { type: 'player', id: 'p1' } }]);
   });
 
   it('does not count as being in bed', () => {
@@ -168,5 +210,16 @@ describe('seats of your own', () => {
     save.world.players.p1 = Object.assign(createPlayer('p1', 'Zosh', 'pine'), FRONT[0], { seat: { ...BENCH, place: 0 } });
     save.me = 'p1';
     expect(parseSave(JSON.stringify(save))!.world.players.p1).toMatchObject({ ...FRONT[0], seat: null });
+  });
+
+  it('are not where anyone from an older save stands', () => {
+    // Both benches in the square have moved over by a tile since.
+    for (const x of [61, 70]) {
+      const save = defaultSave();
+      save.world.players.p1 = Object.assign(createPlayer('p1', 'Zosh', 'pine'), { x: center(x), y: center(40) });
+      save.me = 'p1';
+      const { world } = parseSave(JSON.stringify(save))!;
+      expect(fits(world, 'valley', world.players.p1!.x, world.players.p1!.y)).toBe(true);
+    }
   });
 });

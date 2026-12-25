@@ -24,6 +24,7 @@ export function speedOf(player: Player): number {
 /** Walks a player on. In a shared farm each phone does this for its own player and reports where they got to. */
 export function stepPlayer(world: World, player: Player, dt: number): void {
   player.swing = Math.max(0, player.swing - dt);
+  player.settle = Math.max(0, player.settle - dt);
   player.safe = Math.max(0, player.safe - dt);
   if (player.push.t > 0) {
     player.push.t -= dt;
@@ -33,6 +34,7 @@ export function stepPlayer(world: World, player: Player, dt: number): void {
   player.moving = false;
   if (player.busy || (x === 0 && y === 0)) return;
   player.seat = null;
+  player.settle = 0;
   if (player.swing === 0) face(player, x, y);
   // Swinging slows you down, but does not root you to the spot.
   const step = speedOf(player) * dt * (player.swing > 0 ? 0.35 : 1);
@@ -67,6 +69,7 @@ export function step(world: World, orders: readonly Order[], dt: number, reporte
     if (!reported) stepPlayer(world, player, seconds);
     else {
       player.swing = Math.max(0, player.swing - seconds);
+      player.settle = Math.max(0, player.settle - seconds);
       player.safe = Math.max(0, player.safe - seconds);
     }
   }

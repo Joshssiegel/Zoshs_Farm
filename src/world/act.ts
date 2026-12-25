@@ -23,6 +23,8 @@ export type Tell = (event: WithoutPlayer<WorldEvent>) => void;
 export type TellTo = (player: Player) => Tell;
 
 export const SWING_SECONDS = 0.32;
+/** A second tap this soon after sitting down is a double tap, not a wish to get up. */
+export const SETTLE_SECONDS = 0.4;
 /** How close friends must be for a hug or a present, in pixels. */
 const ARMS_LENGTH = 64;
 export const MAX_SAY = 60;
@@ -119,7 +121,7 @@ export function squareUp(world: World, player: Player, target: Target | null): b
 
 function act(world: World, player: Player, tellTo: TellTo): void {
   const tell = tellTo(player);
-  if (player.swing > 0) return;
+  if (player.swing > 0 || (player.seat && player.settle > 0)) return;
   player.abed = null;
   const target = targetFor(world, player);
   const dismount = () => {
@@ -149,6 +151,7 @@ function act(world: World, player: Player, tellTo: TellTo): void {
     if (place === null) return;
     dismount();
     player.seat = { x, y, place };
+    player.settle = SETTLE_SECONDS;
   } else if (target.type === 'stand') {
     player.seat = null;
   } else {
@@ -196,10 +199,11 @@ export function cannotPlace(world: World, player: Player, item: FurnitureId, x: 
 const overlaps = (item: FurnitureId, x: number, y: number, tx: number, ty: number) =>
   inRect({ x, y, w: FURNITURE[item].w, h: FURNITURE[item].h }, tx, ty);
 
-/** A friend close enough to touch. */
+/** A friend close enough to touch. Seatmates always are, though they may have sat down from opposite ends. */
 function friendNear(world: World, player: Player, id: PlayerId): Player | null {
   const friend = Object.hasOwn(world.players, id) ? world.players[id]! : null;
-  return friend && friend !== player && friend.map === player.map && Math.hypot(friend.x - player.x, friend.y - player.y) <= ARMS_LENGTH ? friend : null;
+  if (!friend || friend === player || friend.map !== player.map) return null;
+  return shareSeat(player, friend) || Math.hypot(friend.x - player.x, friend.y - player.y) <= ARMS_LENGTH ? friend : null;
 }
 
 export function steer(player: Player, x: number, y: number): void {

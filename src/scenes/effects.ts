@@ -7,7 +7,7 @@ type Effect =
   | { kind: 'gain'; x: number; y: number; t: number; item: ItemId; count: number }
   | { kind: 'bits'; x: number; y: number; t: number; colors: readonly string[]; spread: number }
   | { kind: 'puff'; x: number; y: number; t: number }
-  | { kind: 'heart'; x: number; y: number; t: number };
+  | { kind: 'heart'; x: number; y: number; t: number; bright?: boolean };
 
 const LIFE = { gain: 1.1, bits: 0.5, puff: 0.45, heart: 1 } as const;
 
@@ -45,14 +45,17 @@ export function createEffects() {
     },
     bits: (x: number, y: number, colors: readonly string[], spread = 14) => void live.push({ kind: 'bits', x, y, t: 0, colors, spread }),
     puff: (x: number, y: number) => void live.push({ kind: 'puff', x, y, t: 0 }),
-    hearts(x: number, y: number) {
-      for (let i = 0; i < 4; i++) live.push({ kind: 'heart', x: x - 12 + i * 8, y: y - (i % 2) * 6, t: -i * 0.12 });
+    /** `bright` hearts are drawn over the night, so it does not dim them. */
+    hearts(x: number, y: number, bright = false) {
+      for (let i = 0; i < 4; i++) live.push({ kind: 'heart', x: x - 12 + i * 8, y: y - (i % 2) * 6, t: -i * 0.12, bright });
     },
-    heart: (x: number, y: number) => void live.push({ kind: 'heart', x: x - 3, y, t: 0 }),
+    heart: (x: number, y: number, bright = false) => void live.push({ kind: 'heart', x: x - 3, y, t: 0, bright }),
     clear: () => void (live = []),
-    draw(ctx: CanvasRenderingContext2D, camX: number, camY: number, dt: number) {
+    /** Draws, and moves on, either the bright ones or the rest. */
+    draw(ctx: CanvasRenderingContext2D, camX: number, camY: number, dt: number, bright = false) {
       const p = canvasPaint(ctx);
       for (const e of live) {
+        if ((e.kind === 'heart' && e.bright === true) !== bright) continue;
         e.t += dt;
         if (e.t < 0) continue;
         const x = Math.round(e.x - camX);

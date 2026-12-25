@@ -186,8 +186,9 @@ function buildValley(): GameMap {
   place('bigtree', 65, 42, 2, 2);
   place('well', 57, 42);
   for (const [x, y] of [[59, 38], [73, 38], [59, 46], [73, 46], [48, 43], [33, 43], [69, 30], [69, 56], [82, 39], [60, 51], [72, 51]] as const) place('lamp', x, y);
-  place('bench', 62, 40, 2);
-  place('bench', 68, 40, 2);
+  // Clear of the big tree, so it does not hide whoever sits here, or their birds.
+  place('bench', 61, 40, 2);
+  place('bench', 69, 40, 2);
   place('stall', 56, 48, 3);
   place('barrel', 55, 49);
   place('crates', 74, 49);
