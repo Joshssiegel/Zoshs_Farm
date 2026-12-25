@@ -102,7 +102,7 @@ const HUG_LEAST = 0.8;
 
 /** Seconds between hearts over two people on one seat, and how high up each seat is, in pixels. */
 const SEAT_HEARTS = 5;
-const SEAT_RISE = { bench: 0, sofa: 3, chair: 4 } as const;
+const SEAT_RISE = { bench: 0, sofa: 3, chair: 3 } as const;
 
 /** Two people in each other's arms. Only for show: neither has really moved. */
 interface Hug {
