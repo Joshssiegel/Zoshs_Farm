@@ -167,6 +167,20 @@ export const bedSprite = cached((): Sprite =>
   }, { ax: 10, ay: 37 }),
 );
 
+/** On a little shelf over the bed, in every home. `flame` is 0 when it is out, or else which way it leans. */
+export const candleSprite = cached((flame: 0 | 1 | 2): Sprite =>
+  makeSprite(16, 18, (p) => {
+    p(2, 14, 12, 2, PINE); p(2, 14, 12, 1, light(PINE)); p(4, 16, 1, 1, dark(PINE)); p(11, 16, 1, 1, dark(PINE));
+    p(5, 12, 6, 2, '#c9764f'); p(11, 11, 2, 2, '#c9764f');
+    p(6, 7, 4, 5, '#fff6dc'); p(9, 7, 1, 5, '#e8d5b4');
+    if (!flame) p(8, 6, 1, 1, '#6b4226');
+    else {
+      p(7, 2, 2, 5, '#ffd166'); p(6, 4, 4, 2, '#ffd166'); p(flame === 1 ? 7 : 8, 1, 1, 1, '#ffd166');
+      p(7, 4, 2, 2, '#ffffff');
+    }
+  }, { ax: 8, ay: 17 }),
+);
+
 const props: Record<Exclude<PropKind, 'hall' | 'cafe' | 'smithy' | 'fishmonger' | 'carpenter' | 'aviary' | 'cottageA' | 'cottageB' | 'bigtree' | 'wildtree' | 'wildpine' | 'wildfrost'>, () => Sprite> = {
   lamp: () => makeSprite(19, 41, (p) => drawLamp((x, y, w, h, c) => p(x, y + 1, w, h, c)), { ax: 9, ay: 40 }),
   bench: () => makeSprite(34, 20, (p) => {
