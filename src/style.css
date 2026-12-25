@@ -133,7 +133,8 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
 }
 #greet .faces { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
 #greet .faces button { flex: 1; background: #fff6dc; color: var(--ink); border-color: var(--line); }
-#greet .past { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-height: min(34vh, 260px); margin-bottom: 8px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+/* Five one-line remarks tall. */
+#greet .past { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; max-height: 165px; margin-bottom: 8px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 #greet .past > * { flex: none; }
 #greet .past p { box-sizing: border-box; max-width: 88%; padding: 4px 9px; background: #fffaf0; border: 2px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
 #greet .past .mine { align-self: flex-end; background: #d3f0c8; }
@@ -196,7 +197,7 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
   #act { width: 74px; height: 74px; }
   #ride { width: 54px; height: 54px; }
   .face { display: none; }
-  #greet .past { max-height: 26vh; }
+  #greet .past { max-height: min(26vh, 165px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .toast, .you { animation: none; }
