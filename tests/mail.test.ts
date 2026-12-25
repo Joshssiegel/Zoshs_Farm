@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemId } from '../src/logic/items';
-import { createRoom, foundFarm, readFarm, type Link, type Room } from '../src/server/room';
+import { createRoom, foundFarm, MAX_MEMBERS, readFarm, type Link, type Room } from '../src/server/room';
 import { createOnlineSession, type OnlineSession } from '../src/session/online';
 import { createLocalSession, myself } from '../src/session/session';
 import type { Goodbye } from '../src/session/wire';
 import { addPlayer, defaultSave, parseSave } from '../src/state/save';
 import { readCommand } from '../src/world/commands';
-import { letterFor, MAX_NOTE, WELCOME } from '../src/world/mail';
-import { center, type WorldEvent } from '../src/world/state';
+import { leaveNote, letterFor, MAX_NOTE, noPost, WELCOME } from '../src/world/mail';
+import { center, createPlayer, type WorldEvent } from '../src/world/state';
 import { targetFor } from '../src/world/targets';
 
 const DELAY = 0.05;
@@ -289,6 +289,35 @@ describe('a note on a shared farm', () => {
     f.run(12);
     expect(f.room.store().post.notes).toEqual([]);
     expect(mail(f.zosh).mates).toHaveLength(1);
+  });
+
+  it('belongs to people, not to names, should one ever change', () => {
+    const { room, zosh, sam, run } = farm();
+    leave(zosh, sam, 'still yours', 'cocoa');
+    run(0.3);
+    room.world.players.p1!.name = 'Zed';
+    room.world.players.p2!.name = 'Sammy';
+    run(0.3);
+    expect(mail(zosh).mates).toEqual([expect.objectContaining({ name: 'Sammy', waiting: true })]);
+    leave(zosh, sam, 'a second');
+    run(0.3);
+    expect(news(zosh)).toEqual(['noteLeft', 'noteRefused']);
+    expect(texts(sam)).toEqual(['still yours']);
+    read(sam);
+    run(0.3);
+    expect(cocoa(sam)).toBe(1);
+  });
+
+  it('cannot flood the farm: a full one with every note waiting still fits in storage', () => {
+    // The worst there is: a control character takes six in JSON.
+    const members = Object.fromEntries(Array.from({ length: MAX_MEMBERS }, (_, i) => [`p${i + 1}`, createPlayer(`p${i + 1}`, '\u0001'.repeat(12), 'pine')]));
+    const post = noPost();
+    for (let round = 0; round < 10; round++) {
+      for (const from of Object.values(members)) for (const to of Object.keys(members)) leaveNote(post, members, from, { to, id: `${round}${from.id}${to}`.padEnd(40, 'x'), text: '\u0001'.repeat(200), item: null });
+    }
+    expect(post.notes).toHaveLength(MAX_MEMBERS * (MAX_MEMBERS - 1));
+    // One stored value may be 2 MB.
+    expect(JSON.stringify(post).length).toBeLessThan(1_000_000);
   });
 
   it('survives storage, and farms from before there was post still open', () => {

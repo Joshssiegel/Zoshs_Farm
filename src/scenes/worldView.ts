@@ -4,9 +4,9 @@ import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
 import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, sleepingSprite, type LOOKS, type Step } from '../art/people';
-import { newCanvas, type Sprite } from '../art/sprite';
+import type { Sprite } from '../art/sprite';
 import { mailboxSprite } from '../art/mail';
-import { bedSprite, furnitureSprite, propSprite } from '../art/things';
+import { bedSprite, candleSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
 import { FURNITURE, type FurnitureId } from '../logic/items';
@@ -21,6 +21,7 @@ import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
 import { createEffects, drawHeart, drawText } from './effects';
+import { createLamplight } from './lamplight';
 import { canvasPaint, line, type Paint } from './pixels';
 
 /** What the player is holding over the ground while decorating. */
@@ -37,7 +38,7 @@ interface Thing {
   draw(): void;
 }
 
-interface Glow {
+export interface Glow {
   x: number;
   y: number;
   r: number;
@@ -68,24 +69,6 @@ interface YardBird {
 }
 const YARD_BIRDS = 14;
 
-const glowSprites = new Map<string, HTMLCanvasElement>();
-/** Rings of light, stepped so they stay pixel art. */
-function glow(radius: number, color = '255, 255, 255'): HTMLCanvasElement {
-  let canvas = glowSprites.get(color + radius);
-  if (canvas) return canvas;
-  canvas = newCanvas(radius * 2 + 1, radius * 2 + 1);
-  const p = canvasPaint(canvas.getContext('2d')!);
-  for (const [k, alpha] of [[1, 0.3], [0.78, 0.38], [0.55, 0.5], [0.32, 0.65]] as const) {
-    const r = Math.round(radius * k);
-    for (let dy = -r; dy <= r; dy++) {
-      const half = Math.round(Math.sqrt(r * r - dy * dy));
-      p(radius - half, radius + dy, half * 2 + 1, 1, `rgba(${color}, ${alpha})`);
-    }
-  }
-  glowSprites.set(color + radius, canvas);
-  return canvas;
-}
-
 const LAMP_LIKE: Partial<Record<PropKind, { dy: number; r: number }>> = {
   lamp: { dy: -31, r: 44 }, bigtree: { dy: -42, r: 62 }, stall: { dy: -20, r: 26 },
 };
@@ -105,6 +88,8 @@ const HUG_LEAST = 0.8;
 /** Seconds between hearts over two people on one seat, and how high up each seat is, in pixels. */
 const SEAT_HEARTS = 5;
 const SEAT_RISE = { bench: 0, sofa: 3, chair: 3 } as const;
+/** How far out from a seat's tiles a bird settles, clear of the arms. */
+const SEAT_SIDE = { bench: 16, sofa: 11, chair: 11 } as const;
 
 /** Two people in each other's arms. Only for show: neither has really moved. */
 interface Hug {
@@ -157,11 +142,11 @@ export function createWorldView() {
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let hugs: Hug[] = [];
+  const lamplight = createLamplight();
   /** How far each player is drawn from where they stand, on the way to a seat or back. */
   const shifts = new Map<PlayerId, { x: number; y: number }>();
   /** Seconds until the next heart over two people who share a seat, by the one on the left. */
   const fondness = new Map<PlayerId, number>();
-  let shade: HTMLCanvasElement | null = null;
   let walk = 0;
   let snowing = 0;
   let camera = { x: 0, y: 0 };
@@ -215,7 +200,7 @@ export function createWorldView() {
     // Beside a seat, on its owner's side of it.
     const seat = seatOf(world, player);
     const right = seat && seat.places > 1 && player.seat!.place === seat.places - 1;
-    const dx = (seat ? (right ? (seat.x + seat.places) * TILE + 11 : seat.x * TILE - 11) : player.x) - f.x;
+    const dx = (seat ? (right ? (seat.x + seat.places) * TILE + SEAT_SIDE[seat.kind] : seat.x * TILE - SEAT_SIDE[seat.kind]) : player.x) - f.x;
     const dy = (seat ? (seat.y + 1) * TILE + 1 : player.y) - f.y;
     const distance = Math.hypot(dx, dy);
     f.moving = distance > (seat ? 1 : f.moving ? 24 : 32);
@@ -288,7 +273,14 @@ export function createWorldView() {
       ctx.fillRect(0, 0, w, h);
       ground.draw(ctx, map, cx, cy, w, h);
 
-      const stamp = (s: Sprite, x: number, y: number) => ctx.drawImage(s.image, Math.round(x) - s.ax - cx, Math.round(y) - s.ay - cy);
+      lamplight.begin(w, h, dark);
+      const stamp = (s: Sprite, x: number, y: number, living = false) => {
+        const [left, top] = [Math.round(x) - s.ax - cx, Math.round(y) - s.ay - cy];
+        ctx.drawImage(s.image, left, top);
+        lamplight.saw(s.image, left, top, living, ctx.globalAlpha);
+      };
+      /** People and creatures, who keep their own colours in lamplight. */
+      const figure = (s: Sprite, x: number, y: number) => stamp(s, x, y, true);
       const seen = (x: number, y: number, room = 60) => x > cx - room && x < cx + w + room && y > cy - room && y < cy + h + room + 40;
       const shadow = (x: number, y: number, half: number) => {
         ctx.fillStyle = 'rgba(51, 32, 63, 0.2)';
@@ -330,7 +322,7 @@ export function createWorldView() {
           if (prop.w < 4) shadow(x, y, prop.w * 7);
           const flag = prop.kind === 'mailbox' && letterFor(me) !== null;
           // Enough light to see the flag by.
-          if (flag) glows.push({ x: x + 3, y: y - 26, r: 15, cool: true });
+          if (flag) glows.push({ x: x + 3, y: y - 24, r: 18 });
           tall(prop.kind === 'mailbox' ? mailboxSprite(flag) : propSprite(prop.kind, variantOf(prop.x, prop.y), world.festival), x, y);
           const lamp = LAMP_LIKE[prop.kind];
           if (lamp) glows.push({ x, y: y + lamp.dy, r: lamp.r });
@@ -345,7 +337,7 @@ export function createWorldView() {
           const shiver = foe.mode === 'windup' ? Math.round(Math.sin(now * 45)) : 0;
           things.push({ y: foe.y, draw: () => {
             shadow(foe.x, foe.y, big ? 18 : 9);
-            stamp(foeSprite(foe.kind, hop, foe.hurt > 0.12), foe.x + shiver, foe.y);
+            figure(foeSprite(foe.kind, hop, foe.hurt > 0.12), foe.x + shiver, foe.y);
           } });
           if (foe.mode === 'windup') marks.push(() => drawText(ctx, '!', Math.round(foe.x - cx) - 1, Math.round(foe.y - cy) - (big ? 58 : 36), '#ffd166'));
           if (foe.kind !== 'grumpkin') glows.push({ x: foe.x, y: foe.y - 8, r: big ? 40 : 18 });
@@ -363,6 +355,10 @@ export function createWorldView() {
       } else {
         const bed = bedAt(world.home.tier);
         tall(bedSprite(), center(bed.x), (bed.y + 2) * TILE - 1);
+        // Every home has a light of its own, even before there is a lamp.
+        const candle = bed.y * TILE - 7;
+        stamp(candleSprite(dark <= 0 ? 0 : !still && Math.sin(now * 5) + Math.sin(now * 7.3) > 0.8 ? 2 : 1), center(bed.x), candle);
+        glows.push({ x: center(bed.x), y: candle - 12, r: 36 });
       }
 
       for (const placed of world.home.placed) {
@@ -376,7 +372,7 @@ export function createWorldView() {
         if (def.glows) glows.push({ x, y: y - 14, r: 40 });
         if (placed.item === 'perch' && me.companion && me.map === 'house') {
           const bird = me.companion;
-          things.push({ y: y + 0.5, draw: () => stamp(birdSprite(bird, Math.sin(now * 0.7) > 0.8 ? 1 : 0, 'right'), x, y - 17) });
+          things.push({ y: y + 0.5, draw: () => figure(birdSprite(bird, Math.sin(now * 0.7) > 0.8 ? 1 : 0, 'right'), x, y - 17) });
         }
       }
 
@@ -391,6 +387,7 @@ export function createWorldView() {
       effects.draw(ctx, cx, cy, dt);
       if (!still && map.id === 'valley') drawWeather();
       drawLight();
+      effects.draw(ctx, cx, cy, dt, true);
       for (const mark of marks) mark();
       if (ghost) drawGhost(ghost);
       else drawPointer();
@@ -433,7 +430,7 @@ export function createWorldView() {
       function drawBird(kind: BirdId, x: number, y: number, pose: BirdPose, dir: Dir): void {
         things.push({ y, draw: () => {
           shadow(x, y, 9);
-          stamp(birdSprite(kind, still && pose === 3 ? 0 : pose, dir), x, y);
+          figure(birdSprite(kind, still && pose === 3 ? 0 : pose, dir), x, y);
         } });
         if (kind === 'swan' || kind === 'peacock') glows.push({ x, y: y - 12, r: 24, cool: true });
       }
@@ -501,7 +498,7 @@ export function createWorldView() {
         const look: keyof typeof LOOKS = id === 'buddy' ? buddyLook(world) : id;
         things.push({ y, draw: () => {
           shadow(x, y, 7);
-          stamp(personSprite(look, dir, 0), x, y);
+          figure(personSprite(look, dir, 0), x, y);
         } });
         const quest = questFor(id, me.quests, questView(world, me));
         if (!quest || quest.status === 'active') return;
@@ -533,7 +530,7 @@ export function createWorldView() {
         yard.delete(`${player.id}:${player.companion}`);
         if (f?.settled) things.push({ y: f.y, draw: () => {
           shadow(f.x, f.y, 9);
-          stamp(nestledSprite(f.kind), f.x, f.y);
+          figure(nestledSprite(f.kind), f.x, f.y);
         } });
         else if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stridePose(walk) : Math.sin(now * 1.3) > 0.92 ? 3 : 0, headingOf(`f${player.id}`, f.x, f.y, 'right'));
         glows.push({ x, y: y - 12, r: 34, cool: true });
@@ -552,7 +549,7 @@ export function createWorldView() {
         // `drawHug` draws them, and the bird they hopped off.
         if (hugs.some((g) => g.left === player.id || g.right === player.id)) return;
         if (inBed) {
-          things.push({ y: y + 4, draw: () => stamp(sleepingSprite(player.look), x, y - 15) });
+          things.push({ y: y + 4, draw: () => figure(sleepingSprite(player.look), x, y - 15) });
           return;
         }
         if (seat) {
@@ -565,16 +562,16 @@ export function createWorldView() {
             const { behind, front } = mountSprites(player.companion, pose, dir);
             const back = dir === 'left' ? 3 : dir === 'right' ? -3 : pose === 1 ? -1 : pose === 2 ? 1 : 0;
             shadow(x, y, 10);
-            stamp(behind, x, y);
-            stamp(seatedSprite(player.look, dir), x + back, y - SEAT[player.companion] + (dir === 'down' ? -2 : 3) - (pose ? 1 : 0));
-            if (front) stamp(front, x, y);
+            figure(behind, x, y);
+            figure(seatedSprite(player.look, dir), x + back, y - SEAT[player.companion] + (dir === 'down' ? -2 : 3) - (pose ? 1 : 0));
+            if (front) figure(front, x, y);
             return;
           }
           shadow(x, y, 7);
           const step: Step = player.moving ? stride : 0;
           const swinging = player.swing > 0;
           if (swinging && dir === 'up') drawTool(player);
-          stamp(personSprite(player.look, dir, step), x, y);
+          figure(personSprite(player.look, dir, step), x, y);
           if (swinging && dir !== 'up') drawTool(player);
         } });
       }
@@ -586,14 +583,15 @@ export function createWorldView() {
         else if (left) {
           const wait = (fondness.get(player.id) ?? 1) - dt;
           fondness.set(player.id, wait > 0 ? wait : SEAT_HEARTS);
-          if (wait < -0.5) effects.hearts(x + 8, y - 38);
-          else if (wait <= 0) effects.heart(x + 8, y - 40);
+          // From above their name tags.
+          if (wait < -0.5) effects.hearts(x + 8, y - 56, true);
+          else if (wait <= 0) effects.heart(x + 8, y - 56, true);
         }
         // Now and then a foot swings.
         const kick = Math.floor(now * 3 + hash2(player.seat!.x, player.seat!.place, 3) * 20) % 16;
         const step: Step = still || kick > 3 ? 0 : kick % 2 ? 1 : 2;
         // Just after the seat itself.
-        things.push({ y: y + 0.5, draw: () => stamp(sittingSprite(player.look, step, mate ? (left ? 1 : -1) : 0), x, y - SEAT_RISE[kind]) });
+        things.push({ y: y + 0.5, draw: () => figure(sittingSprite(player.look, step, mate ? (left ? 1 : -1) : 0), x, y - SEAT_RISE[kind]) });
       }
 
       function moveHugs(): void {
@@ -637,8 +635,8 @@ export function createWorldView() {
         });
         things.push({ y: front, draw: () => {
           for (const { x, y } of both) shadow(x, y, 7);
-          for (const { look, dir, x, y } of [...both].sort((one, two) => one.y - two.y)) stamp(held ? hugSprite(look, dir) : personSprite(look, dir, stride), x, y);
-          if (held) both.forEach(({ look, dir, x, y }, i) => stamp(hugArmSprite(look, dir, i === 1), x, y));
+          for (const { look, dir, x, y } of [...both].sort((one, two) => one.y - two.y)) figure(held ? hugSprite(look, dir) : personSprite(look, dir, stride), x, y);
+          if (held) both.forEach(({ look, dir, x, y }, i) => figure(hugArmSprite(look, dir, i === 1), x, y));
         } });
       }
 
@@ -707,37 +705,13 @@ export function createWorldView() {
       }
 
       function drawLight(): void {
-        if (map.id === 'house') {
-          // Always snug indoors.
-          if (dark > 0) {
-            ctx.fillStyle = `rgba(60, 30, 80, ${0.16 * dark})`;
-            ctx.fillRect(0, 0, w, h);
-          }
-          return;
-        }
         const minute = minuteOfDay(world.clock);
-        const dusk = Math.max(0, 1 - Math.abs(minute - 19 * 60) / 80, 1 - Math.abs(minute - 6 * 60) / 60);
+        const dusk = map.id === 'house' ? 0 : Math.max(0, 1 - Math.abs(minute - 19 * 60) / 80, 1 - Math.abs(minute - 6 * 60) / 60);
         if (dusk > 0) {
           ctx.fillStyle = `rgba(255, 130, 90, ${0.17 * dusk})`;
           ctx.fillRect(0, 0, w, h);
         }
-        if (dark <= 0) return;
-        if (!shade || shade.width !== w || shade.height !== h) shade = newCanvas(w, h);
-        const s = shade.getContext('2d')!;
-        s.globalCompositeOperation = 'source-over';
-        s.clearRect(0, 0, w, h);
-        s.fillStyle = `rgba(27, 24, 78, ${0.56 * dark})`;
-        s.fillRect(0, 0, w, h);
-        s.globalCompositeOperation = 'destination-out';
-        const lit = glows.filter((g) => g.x > cx - g.r && g.x < cx + w + g.r && g.y > cy - g.r && g.y < cy + h + g.r);
-        for (const g of lit) s.drawImage(glow(g.r), Math.round(g.x - cx) - g.r, Math.round(g.y - cy) - g.r);
-        ctx.drawImage(shade, 0, 0);
-        // Lamplight is warm.
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.2 * dark;
-        for (const g of lit) if (g.r > 10 && !g.cool) ctx.drawImage(glow(g.r, '255, 150, 50'), Math.round(g.x - cx) - g.r, Math.round(g.y - cy) - g.r);
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'source-over';
+        lamplight.draw(ctx, w, h, map, cx, cy, dark, glows);
       }
 
       function drawPointer(): void {

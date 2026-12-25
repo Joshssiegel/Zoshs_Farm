@@ -361,7 +361,7 @@ describe('a shared farm', () => {
 });
 
 describe('a seat on a shared farm', () => {
-  const FRONT = { x: center(62), y: center(41), dir: 'up' as const };
+  const FRONT = { x: center(61), y: center(41), dir: 'up' as const };
   /** Puts someone somewhere, on the host and on their own phone alike. */
   const move = ({ room }: ReturnType<typeof valley>, p: { session: OnlineSession }, to: typeof FRONT) => {
     Object.assign(room.world.players[p.session.me]!, to);
@@ -371,7 +371,7 @@ describe('a seat on a shared farm', () => {
   const square = (latency?: number) => {
     const all = valley(latency);
     move(all, all.josh, FRONT);
-    move(all, all.sam, { ...FRONT, x: center(63) });
+    move(all, all.sam, { ...FRONT, x: center(62) });
     all.run(0.5);
     return all;
   };
@@ -387,6 +387,18 @@ describe('a seat on a shared farm', () => {
     expect(seats(josh)).toEqual({ Josh: 0, Sam: 1 });
     expect(seats(sam)).toEqual(seats(josh));
     for (const who of [josh, sam]) expect(seenAt(josh.session.world, seen(josh, who))).toEqual(seenAt(sam.session.world, seen(sam, who)));
+  });
+
+  it.each([0.02, 0.15, 0.3])('takes a double tap for one, with %s s to the host', (latency) => {
+    const { josh, sam, run } = square(latency);
+    act(josh);
+    run(0.2);
+    act(josh);
+    run(1);
+    for (const p of [josh, sam]) expect(seats(p).Josh).not.toBeNull();
+    act(josh);
+    run(1);
+    for (const p of [josh, sam]) expect(seats(p).Josh).toBeNull();
   });
 
   it('gives the last place to one of two who tap at once', () => {
@@ -454,7 +466,7 @@ describe('a seat on a shared farm', () => {
     expect(row('p1')).toHaveLength(8);
     act(josh);
     run(0.3);
-    expect(row('p1').slice(8)).toEqual([{ x: 62, y: 40, place: 0 }]);
+    expect(row('p1').slice(8)).toEqual([{ x: 61, y: 40, place: 0 }]);
     expect(row('p2')).toHaveLength(8);
   });
 });

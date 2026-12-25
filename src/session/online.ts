@@ -1,6 +1,6 @@
 import { MAX_DT } from '../logic/fishing';
 import { MINUTES_PER_SECOND } from '../logic/clock';
-import { squareUp, steer, SWING_SECONDS } from '../world/act';
+import { SETTLE_SECONDS, squareUp, steer, SWING_SECONDS } from '../world/act';
 import type { Command } from '../world/commands';
 import type { Mailbox } from '../world/mail';
 import { stepPlayer } from '../world/sim';
@@ -230,8 +230,10 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
       return;
     }
     if (message.patch) apply(message.patch);
+    const { seat } = self();
     if (message.own) Object.assign(self(), message.own);
     if (message.mail) sortMail(message.mail);
+    if (!seat && self().seat) self().settle = SETTLE_SECONDS;
     if (message.spot) stand(message.spot);
     for (const event of message.events ?? []) {
       notice(event);
@@ -313,9 +315,12 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
         return;
       }
       if (command.type === 'act') {
-        if (player.swing > 0 || player.busy) return;
+        if (player.swing > 0 || player.settle > 0 || player.busy) return;
+        const target = targetFor(world, player);
+        // From the first tap, as the seat itself takes a moment to come back from the host.
+        if (target?.type === 'seat') player.settle = SETTLE_SECONDS;
         // Swing at once; the host says what came of it.
-        if (squareUp(world, player, targetFor(world, player))) Object.assign(player, { swing: SWING_SECONDS, seat: null });
+        if (squareUp(world, player, target)) Object.assign(player, { swing: SWING_SECONDS, seat: null });
       }
       report();
       say({ t: 'do', command });
