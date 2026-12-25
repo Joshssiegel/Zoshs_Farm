@@ -10,10 +10,14 @@ import { drawMinigame, minigameTally } from './minigames';
 import { canvasPaint } from './pixels';
 import { drawPond } from './scenery';
 
+/** After a fish gets away, how long taps are ignored, so one meant for the last bell does not cast again unseen. */
+const GUARD_MS = 700;
+
 /** Fishing, wherever there is water. The rules all live in `logic/fishing.ts`. */
 export function startFishing(stage: Stage, water: Water): Activity {
   const { session, hud, card, sound, input } = stage;
   let fishing: Fishing = createFishing();
+  let lostAt = -Infinity;
   const night = () => isNight(session.world.clock);
 
   const apply = ({ fishing: next, events }: FishingStep) => {
@@ -22,6 +26,7 @@ export function startFishing(stage: Stage, water: Water): Activity {
     sound.fishing(events);
     for (const event of events) if (event.type === 'landed') session.send({ type: 'landFish', fish: event.fishId });
     if (changed) {
+      if (fishing.phase === 'escaped') lostAt = performance.now();
       hud.say(fishing.phase === 'idle' ? `${WATER_NAMES[water]}. Tap the water to cast.` : phaseMessage(fishing));
       hud.allowCollection(isBetweenRounds(fishing.phase));
       // A bite waits for you, but a mini-game would be lost while you type.
@@ -59,7 +64,10 @@ export function startFishing(stage: Stage, water: Water): Activity {
     get idle() {
       return isBetweenRounds(fishing.phase);
     },
-    press: () => apply(press(fishing, myself(session), Math.random)),
+    press() {
+      if (fishing.phase === 'escaped' && performance.now() - lostAt < GUARD_MS) return;
+      apply(press(fishing, myself(session), Math.random));
+    },
     update: (dt) => apply(update(fishing, myself(session), dt, input.holding(), Math.random, { water, night: night() })),
     hear(events) {
       if (events.some((e) => e.type === 'landed')) hud.showAngler(myself(session));

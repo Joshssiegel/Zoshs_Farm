@@ -26,17 +26,21 @@ export interface FishDef {
 const HOW: Record<MechanicId, string> = {
   timing: 'Tap when the marker is in the green. 3 hits lands it.',
   bar: 'Tap or hold to go right. It drifts left. Stay in the green.',
-  rhythm: 'Tap each bell as it crosses the line. Land 5 of 8.',
+  rhythm: 'Tap as each bell crosses the line. No misses!',
+  peal: 'Fast bells! Tap each on the line. No misses!',
 };
 
-/** In rarity order within each water, which is the order a roll is read in. */
+/**
+ * In rarity order within each water, which is the order a roll is read in. Common fish are timing,
+ * uncommon ones bells, rare ones the bar, and the legend has a faster peal of bells.
+ */
 export const FISH: Readonly<Record<FishId, FishDef>> = {
   puff: {
     id: 'puff', name: 'Humbug Puffer', rarity: 'Common', xp: 10, mechanic: 'timing', how: HOW.timing,
     odds: { pond: { day: 58, night: 35 } },
   },
   santa: {
-    id: 'santa', name: 'Jolly Claus Cod', rarity: 'Uncommon', xp: 20, mechanic: 'bar', how: HOW.bar,
+    id: 'santa', name: 'Jolly Claus Cod', rarity: 'Uncommon', xp: 20, mechanic: 'rhythm', how: HOW.rhythm,
     odds: { pond: { day: 30, night: 30 } },
   },
   ginger: {
@@ -56,15 +60,15 @@ export const FISH: Readonly<Record<FishId, FishDef>> = {
     odds: { lake: { day: 50, night: 36 } },
   },
   eel: {
-    id: 'eel', name: 'Candy Cane Eel', rarity: 'Uncommon', xp: 25, mechanic: 'bar', how: HOW.bar,
+    id: 'eel', name: 'Candy Cane Eel', rarity: 'Uncommon', xp: 25, mechanic: 'rhythm', how: HOW.rhythm,
     odds: { lake: { day: 34, night: 30 } },
   },
   deer: {
-    id: 'deer', name: 'Antlerfin', rarity: 'Rare', xp: 50, mechanic: 'rhythm', how: HOW.rhythm,
+    id: 'deer', name: 'Antlerfin', rarity: 'Rare', xp: 50, mechanic: 'bar', how: HOW.bar,
     odds: { pond: { day: 12, night: 35 }, lake: { day: 11, night: 20 } },
   },
   star: {
-    id: 'star', name: 'Starlight Sturgeon', rarity: 'Legendary', xp: 100, mechanic: 'rhythm', how: HOW.rhythm,
+    id: 'star', name: 'Starlight Sturgeon', rarity: 'Legendary', xp: 100, mechanic: 'peal', how: HOW.peal,
     odds: { lake: { day: 5, night: 14 } },
   },
 };

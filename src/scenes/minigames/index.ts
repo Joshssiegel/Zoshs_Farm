@@ -10,6 +10,7 @@ const RENDERERS: { [K in MechanicId]: MinigameRenderer<MechanicStates[K]> } = {
   timing: timingRenderer,
   bar: barRenderer,
   rhythm: rhythmRenderer,
+  peal: rhythmRenderer,
 };
 
 /** The renderer for a mini-game, with its state type erased: the registry keeps the pairs matched. */

@@ -139,8 +139,8 @@ describe('mini-game flow', () => {
 });
 
 describe('full flow for the other fish', () => {
-  it('lands the cod by holding to track the zone, levelling up at 60 XP', () => {
-    const s = bite(0.6, { ...novice(), xp: 50 });
+  it('lands the Antlerfin by holding to track the zone, levelling up at 60 XP', () => {
+    const s = bite(0.9, { ...novice(), xp: 50 });
     s.press();
     for (let i = 0; i < 1800 && s.fishing.phase === 'minigame'; i++) {
       const { minigame } = s.fishing;
@@ -148,36 +148,39 @@ describe('full flow for the other fish', () => {
       const { pos, vel, center } = minigame.state;
       s.wait(1 / 60, pos + vel * 0.2 < center);
     }
-    expect(s.fishing).toEqual({ phase: 'caught', fishId: 'santa', count: 1, levelUp: true });
-    expect(s.angler).toMatchObject({ xp: 70, caught: { santa: 1 } });
-    expect(s.events).toEqual([{ type: 'landed', fishId: 'santa', levelUp: true }]);
+    expect(s.fishing).toEqual({ phase: 'caught', fishId: 'deer', count: 1, levelUp: true });
+    expect(s.angler).toMatchObject({ xp: 100, caught: { deer: 1 } });
+    expect(s.events).toEqual([{ type: 'landed', fishId: 'deer', levelUp: true }]);
   });
 
-  it('loses the cod by never holding', () => {
-    const s = bite(0.6);
+  it('loses the Antlerfin by never holding', () => {
+    const s = bite(0.9);
     s.press();
     s.wait(10);
-    expect(s.fishing).toEqual({ phase: 'escaped', fishId: 'santa' });
-  });
-
-  it('lands the Antlerfin on five bells', () => {
-    const s = bite(0.9);
-    s.press();
-    s.wait(1.6);
-    for (let i = 0; i < 5; i++) {
-      s.press();
-      s.wait(0.7);
-    }
-    s.wait(2);
-    expect(s.fishing).toEqual({ phase: 'caught', fishId: 'deer', count: 1, levelUp: false });
-    expect(s.angler.xp).toBe(50);
-  });
-
-  it('loses the Antlerfin with no taps', () => {
-    const s = bite(0.9);
-    s.press();
-    s.wait(8);
     expect(s.fishing).toEqual({ phase: 'escaped', fishId: 'deer' });
+  });
+
+  it('lands the cod by ringing every bell', () => {
+    const s = bite(0.6);
+    s.press();
+    for (let i = 0; i < 1200 && s.fishing.phase === 'minigame'; i++) {
+      const { minigame } = s.fishing;
+      if (minigame.mechanic !== 'rhythm') throw new Error('expected the bells');
+      const { t, notes } = minigame.state;
+      if (notes.some((n) => !n.done && n.at <= t)) s.press();
+      else s.wait(1 / 60);
+    }
+    expect(s.fishing).toEqual({ phase: 'caught', fishId: 'santa', count: 1, levelUp: false });
+    expect(s.angler.xp).toBe(20);
+  });
+
+  it('loses the cod on a stray tap', () => {
+    const s = bite(0.6);
+    s.press();
+    s.wait(0.8);
+    s.press();
+    expect(s.fishing).toEqual({ phase: 'escaped', fishId: 'santa' });
+    expect(s.events).toEqual([{ type: 'miss' }, { type: 'escaped', fishId: 'santa' }]);
   });
 
   it('makes the mini-game easier at a higher level', () => {
