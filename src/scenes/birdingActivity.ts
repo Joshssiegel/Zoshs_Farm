@@ -153,7 +153,7 @@ function drawScene(ctx: CanvasRenderingContext2D, kind: BirdId, s: Birding, mood
     if (mood === 'eating') pose = Math.sin(now * 10) > 0 ? 3 : 0;
     if (gone > 0 || mood === 'befriended') pose = Math.sin(now * (gone ? 40 : 12)) > 0 ? 1 : 2;
     const scared = s.phase === 'approach' && s.startled > 0;
-    const sprite = birdSprite(kind, pose, watching && gone === 0 ? -1 : 1);
+    const sprite = birdSprite(kind, pose, watching && gone === 0 ? 'left' : 'right');
     const x = PERCH.x + (scared ? Math.round(Math.sin(now * 60) * 2) : 0) + gone * gone * 60;
     const y = PERCH.y + 2 - (scared ? 3 : 0) - gone * 80 - (mood === 'befriended' ? Math.abs(Math.sin(now * 6)) * 5 : 0);
     ctx.drawImage(sprite.image, Math.round(x) - sprite.ax, Math.round(y) - sprite.ay);

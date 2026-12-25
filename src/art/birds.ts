@@ -1,8 +1,9 @@
 import type { BirdId } from '../logic/birds';
 import type { Paint } from '../scenes/pixels';
+import type { Dir } from '../world/state';
 import { cached, dark, ellipse, flipped, light, makeSprite, silhouette, type Sprite } from './sprite';
 
-/** Birds face right. They are big and round, because they are for riding. */
+/** Birds are drawn facing right, towards us and away. They are big and round, because they are for riding. */
 export const BIRD_W = 50;
 export const BIRD_H = 40;
 /** Where a rider sits, up from the ground. */
@@ -165,9 +166,193 @@ function drawBird(p: Paint, id: BirdId, pose: BirdPose): void {
   if (id === 'owl') for (const [dx, dy] of [[-2, 3], [2, 3], [0, 5], [4, 5]] as const) p(cx + dx, cy + dy, 1, 1, b.wing);
 }
 
-export const birdSprite = cached((id: BirdId, pose: BirdPose, facing: -1 | 1): Sprite => {
-  if (facing < 0) return flipped(birdSprite(id, pose, 1));
+/** The middle of a bird seen from the front or the back. */
+const MID = 20;
+const GROUND = 36;
+
+/** The parts of a bird seen from the front or the back, so that a rider can go between them. */
+interface Pieces {
+  tail(): void;
+  body(): void;
+  head(): void;
+}
+
+function pieces(p: Paint, id: BirdId, pose: BirdPose, away: boolean, ridden: boolean): Pieces {
+  const b = BUILDS[id];
+  const rx = b.size[0] * 0.86;
+  const ry = b.size[1] * 1.04;
+  const striding = pose === 1 || pose === 2;
+  // A waddle: up on one leg, leaning over it.
+  const sway = pose === 1 ? -1 : pose === 2 ? 1 : 0;
+  const cx = MID + sway;
+  const cy = Math.round(GROUND - b.tall - ry + 1) - (striding ? 1 : 0);
+  const pecking = pose === 3;
+  const flap = pose === 1 ? -2 : 0;
+
+  const feather = (x: number, y: number, r: number) => {
+    ellipse(p, x, y, r + 1, r + 1, '#2f8f8a');
+    ellipse(p, x, y, r - 1, r - 1, '#57c9a8');
+    p(x - 1, y, 3, 1, '#fff3b8');
+    p(x, y - 1, 1, 3, '#fff3b8');
+  };
+
+  const tail = () => {
+    if (id === 'peacock') {
+      // Fanned out behind when it comes towards us, trailing when it goes.
+      if (away) for (const [dx, dy, r] of [[-8, 1, 3], [8, 1, 3], [-4, 5, 4], [4, 5, 4], [0, 2, 4]] as const) feather(cx + dx, cy + dy, r);
+      else for (const a of [-1.45, 1.45, -0.98, 0.98, -0.5, 0.5, 0]) feather(Math.round(MID + Math.sin(a) * 15), Math.round(cy - 1 - Math.cos(a) * 14), 4);
+      return;
+    }
+    if (id === 'swan') {
+      for (const [i, color] of ['#7be0c3', '#8fb8ff', '#d7a4ff'].entries()) {
+        if (away) p(cx - 5 + i, cy - 1 + i * 3, 11 - i * 2, 3, color);
+        else for (const side of [-1, 1]) p(cx + side * (8 + i) - 1, cy - 8 + i * 3, 3, 4, color);
+      }
+      return;
+    }
+    if (!away) return;
+    p(cx - 3, cy, 7, 4, b.wing);
+    p(cx - 2, cy + 4, 5, 2, dark(b.wing, 0.2));
+    p(cx - 2, cy, 5, 1, light(b.wing, 0.3));
+    if (id === 'goose') p(cx - 2, cy + 4, 5, 2, '#fff');
+    if (id === 'robin' || id === 'heron') p(cx - 1, cy + 6, 3, 2, dark(b.wing));
+  };
+
+  const body = () => {
+    const leg = (x: number, lift: number) => {
+      const top = Math.round(cy + ry) - 2;
+      p(x, top, 2, GROUND - lift - top, b.legs);
+      p(x - 1, GROUND - 1 - lift, 4, 1, b.legs);
+    };
+    leg(MID - 6, pose === 2 ? 2 : 0);
+    leg(MID + 4, pose === 1 ? 2 : 0);
+    ellipse(p, cx, cy, rx, ry, b.body);
+    if (!away) {
+      ellipse(p, cx, cy + ry * 0.22, rx * 0.7, ry * 0.7, b.belly);
+      if (id === 'owl') for (const [dx, dy] of [[-3, 1], [1, 1], [4, 2], [-1, 3], [-4, 4], [3, 4]] as const) p(cx + dx, cy + dy, 1, 1, b.wing);
+    }
+    for (const side of [-1, 1]) {
+      // Folded along its sides from the front, and over its back from behind.
+      const wx = cx + side * (away ? rx * 0.5 : rx - 1);
+      const wy = cy - 1 + flap;
+      const w = away ? rx * 0.5 : 3;
+      ellipse(p, wx, wy, w, ry * 0.68, b.wing);
+      ellipse(p, wx - 1, wy - ry * 0.25, w * 0.5, ry * 0.25, light(b.wing, 0.3));
+      p(wx - 1, wy + ry * 0.68 - 1, 2, 2, dark(b.wing, 0.2));
+      if (id === 'flamingo') for (const dy of [-3, 1]) p(wx - (away ? 3 : 2), wy + dy, away ? 6 : 4, 2, '#e5484d');
+      if (id === 'peacock') for (const dy of [-3, 2]) p(wx, wy + dy, 1, 1, '#fff3b8');
+      if (id === 'swan') {
+        p(wx - 2, wy + 1, 4, 1, '#8fb8ff');
+        p(wx - 1, wy + 3, 3, 1, '#d7a4ff');
+      }
+    }
+  };
+
+  const head = () => {
+    const r = b.head;
+    const hx = cx;
+    let hy = Math.round(b.neck ? cy - ry - b.neck + 1 : cy - ry + 2);
+    // With someone on its back it stretches forward, which from the front brings its head down.
+    if (ridden && !away) hy = Math.round(cy - ry * (b.neck > 1 ? 0.4 : 0.1) - b.neck * 0.2);
+    if (pecking) hy = away ? cy - 3 : cy + 4;
+    if (b.neck && !pecking) for (let y = hy; y <= cy; y++) p(hx - 2, y, 5, 1, id === 'flamingo' && (y - hy) % 4 < 2 ? '#fff' : b.body);
+    ellipse(p, hx, hy, r, r, b.body);
+    ellipse(p, hx - 1, hy - r / 2, r / 2, r / 3, light(b.body, 0.45));
+
+    // What is on top of its head shows from both sides.
+    if (id === 'owl') for (const x of [-7, 5]) p(hx + x, hy - 10, 3, 4, b.wing);
+    if (id === 'duck') p(hx - 1, hy - r - 2, 2, 3, b.wing);
+    if (id === 'chick') {
+      p(hx - 1, hy - r - 2, 1, 3, b.wing);
+      p(hx + 1, hy - r - 1, 1, 2, b.wing);
+    }
+    if (id === 'peacock') for (const dx of [-2, 0, 2]) {
+      p(hx + dx, hy - r - 3, 1, 3, b.wing);
+      p(hx + dx, hy - r - 4, 1, 1, '#fff3b8');
+    }
+    if (id === 'heron') {
+      p(hx - 2, hy - 5, 5, 2, '#48659b');
+      if (away) p(hx - 1, hy - 3, 3, 6, '#48659b');
+    }
+    if (id === 'goose') {
+      p(hx - 4, hy + r + 1, 9, 2, '#d9443f');
+      if (!away) {
+        p(hx - 1, hy + r + 2, 3, 3, '#ffd166');
+        p(hx, hy + r + 4, 1, 1, '#8a5a1f');
+      }
+    }
+    if (away) return;
+
+    if (id === 'owl') {
+      ellipse(p, hx, hy + 1, 7, 5, b.belly);
+      for (const x of [-5, 2]) {
+        p(hx + x, hy - 2, 4, 4, '#ffd166');
+        p(hx + x + 1, hy - 1, 2, 3, '#33203f');
+        p(hx + x + 1, hy - 1, 1, 1, '#fff');
+      }
+      p(hx - 1, hy + 2, 2, 2, b.beak);
+      return;
+    }
+    if (id === 'robin') ellipse(p, hx, hy + 3, 5, 3, b.belly);
+    const apart = r < 6 ? 2 : 3;
+    for (const x of [-apart - 1, apart]) {
+      p(hx + x, hy - 2, 2, 3, '#33203f');
+      p(hx + x, hy - 2, 1, 1, '#fff');
+      if (id !== 'heron' && id !== 'robin') p(hx + x, hy + 2, 2, 1, '#f5a09a');
+    }
+    if (id === 'flamingo') {
+      p(hx - 1, hy, 3, 3, '#ffe3ea');
+      p(hx - 1, hy + 3, 3, 2, b.beak);
+    } else if (id === 'heron') {
+      p(hx - 1, hy, 3, 3, b.beak);
+      p(hx, hy + 3, 1, 4, dark(b.beak));
+    } else {
+      const wide = id === 'duck' ? 5 : 3;
+      p(hx - (wide - 1) / 2, hy, wide, 2, b.beak);
+      p(hx - 1, hy + 2, 3, 1, dark(b.beak));
+    }
+  };
+  return { tail, body, head };
+}
+
+/** From the front the tail is furthest away, and from behind the head is. */
+function drawEndOn(p: Paint, id: BirdId, pose: BirdPose, away: boolean): void {
+  const { tail, body, head } = pieces(p, id, pose, away, false);
+  for (const part of away ? [head, body, tail] : [tail, body, head]) part();
+}
+
+const endOn = (draw: (p: Paint) => void) => makeSprite(BIRD_W, 58, (p) => draw((x, y, w, h, c) => p(x + 5, y + 20, w, h, c)), { ax: 25, ay: 57 });
+
+export const birdSprite = cached((id: BirdId, pose: BirdPose, dir: Dir): Sprite => {
+  if (dir === 'left') return flipped(birdSprite(id, pose, 'right'));
+  if (dir !== 'right') return endOn((p) => drawEndOn(p, id, pose, dir === 'up'));
   return makeSprite(BIRD_W, BIRD_H, (p) => drawBird((x, y, w, h, c) => p(x + 5, y + 2, w, h, c), id, pose), { ax: 23, ay: 39 });
 });
 
-export const birdShadow = cached((id: BirdId): Sprite => silhouette(birdSprite(id, 0, 1), '#9c8466'));
+/** A bird with someone on it: what goes behind the rider, and what goes in front. */
+export const mountSprites = cached((id: BirdId, pose: BirdPose, dir: Dir): { behind: Sprite; front: Sprite | null } => {
+  if (dir === 'left' || dir === 'right') return { behind: birdSprite(id, pose, dir), front: null };
+  const away = dir === 'up';
+  return {
+    behind: endOn((p) => {
+      const { tail, body, head } = pieces(p, id, pose, away, true);
+      if (away) head();
+      else tail();
+      body();
+    }),
+    front: endOn((p) => {
+      const { tail, head } = pieces(p, id, pose, away, true);
+      if (away) tail();
+      else head();
+    }),
+  };
+});
+
+const GAIT: readonly BirdPose[] = [1, 0, 2, 0];
+
+/** The step of a running bird after `t` seconds. Faster birds have quicker feet. */
+export function stridePose(t: number, speed = 1.5): BirdPose {
+  return GAIT[Math.floor(t * (6 + speed * 4)) % 4]!;
+}
+
+export const birdShadow = cached((id: BirdId): Sprite => silhouette(birdSprite(id, 0, 'right'), '#9c8466'));

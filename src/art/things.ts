@@ -251,7 +251,7 @@ export const itemImage = cached((id: ItemId): HTMLCanvasElement => {
   return makeSprite(19, 19, small[id]!).image;
 });
 
-export const birdImage = cached((id: BirdId): HTMLCanvasElement => birdSprite(id, 0, 1).image);
+export const birdImage = cached((id: BirdId): HTMLCanvasElement => birdSprite(id, 0, 'right').image);
 
 export const RARITY_COLOR = { Common: '#7d8a6a', Uncommon: '#3d7fa8', Rare: '#8a5bb0', Legendary: '#d08a1e' } as const;
 export const rarityOf = (id: BirdId) => BIRDS[id].rarity;

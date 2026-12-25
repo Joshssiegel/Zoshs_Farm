@@ -1,4 +1,4 @@
-import { birdSprite, SEAT, type BirdPose } from '../art/birds';
+import { birdSprite, mountSprites, SEAT, stridePose, type BirdPose } from '../art/birds';
 import { homeSprite } from '../art/buildings';
 import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
@@ -6,7 +6,7 @@ import { goneSprite, nodeSprite } from '../art/nature';
 import { personSprite, seatedSprite, type LOOKS, type Step } from '../art/people';
 import { newCanvas, type Sprite } from '../art/sprite';
 import { bedSprite, furnitureSprite, propSprite } from '../art/things';
-import type { BirdId } from '../logic/birds';
+import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
 import { FURNITURE, type FurnitureId } from '../logic/items';
 import { questFor } from '../logic/quests';
@@ -15,7 +15,7 @@ import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
 import { mapOf, nodeGrown } from '../world/space';
-import { buddyLook, center, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
+import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { createEffects, drawHeart, drawText } from './effects';
 import { canvasPaint, line, type Paint } from './pixels';
 
@@ -45,7 +45,6 @@ interface Glow {
 interface Follower {
   x: number;
   y: number;
-  facing: -1 | 1;
   moving: boolean;
 }
 
@@ -120,6 +119,24 @@ export function createWorldView() {
   let snowing = 0;
   let camera = { x: 0, y: 0 };
 
+  /** Which way each bird is going, from how it has moved. Its last way is kept while it stands. */
+  const headings = new Map<string, { x: number; y: number; dir: Dir }>();
+  const headingOf = (key: string, x: number, y: number, first: Dir): Dir => {
+    const h = headings.get(key);
+    if (!h || Math.hypot(x - h.x, y - h.y) > 60) {
+      headings.set(key, { x, y, dir: h?.dir ?? first });
+      return h?.dir ?? first;
+    }
+    const dx = x - h.x;
+    const dy = y - h.y;
+    // A couple of pixels at a time, and with a lean towards the way it already faces, so diagonals do not flicker.
+    if (Math.hypot(dx, dy) < 2) return h.dir;
+    const sideways = h.dir === 'left' || h.dir === 'right';
+    const across = Math.abs(dx) * (sideways ? 1.4 : 1) > Math.abs(dy) * (sideways ? 1 : 1.4);
+    Object.assign(h, { x, y, dir: across ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down' });
+    return h.dir;
+  };
+
   const cameraFor = (map: GameMap, me: Player, w: number, h: number) => {
     const clamp = (at: number, view: number, size: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2)));
     return { x: Math.round(clamp(me.x, w, map.w * TILE)), y: Math.round(clamp(me.y - 10, h, map.h * TILE)) };
@@ -131,7 +148,7 @@ export function createWorldView() {
       return null;
     }
     let f = followers.get(player.id);
-    if (!f || Math.hypot(f.x - player.x, f.y - player.y) > 120) followers.set(player.id, (f = { x: player.x - 18, y: player.y - 1, facing: 1, moving: false }));
+    if (!f || Math.hypot(f.x - player.x, f.y - player.y) > 120) followers.set(player.id, (f = { x: player.x - 18, y: player.y - 1, moving: false }));
     const dx = player.x - f.x;
     const dy = player.y - f.y;
     const distance = Math.hypot(dx, dy);
@@ -143,7 +160,6 @@ export function createWorldView() {
       const map = mapOf(world, 'valley');
       // Birds hop over fences and stumps, but do not walk on water.
       if (terrainAt(map, Math.floor(nx / TILE), Math.floor(ny / TILE)) !== T.water) Object.assign(f, { x: nx, y: ny });
-      if (Math.abs(dx) > 2) f.facing = dx < 0 ? -1 : 1;
     }
     return f;
   };
@@ -169,6 +185,7 @@ export function createWorldView() {
       const glows: Glow[] = [];
       walk += dt;
       const stride = (Math.floor(walk * 7) % 2 ? 1 : 2) as 1 | 2;
+      if (headings.size > 200) headings.clear();
 
       ctx.fillStyle = '#1d2150';
       ctx.fillRect(0, 0, w, h);
@@ -236,8 +253,11 @@ export function createWorldView() {
         for (const bird of world.wild) {
           if (!seen(bird.x, bird.y)) continue;
           const hopping = bird.rest <= 0 && !bird.meeting;
-          const pose: BirdPose = hopping ? stride : bird.rest > 1 && Math.sin(now * 3 + bird.id) > 0.75 ? 3 : 0;
-          drawBird(bird.kind, bird.x, bird.y, pose, bird.facing);
+          const pose: BirdPose = hopping ? stridePose(walk) : bird.rest > 1 && Math.sin(now * 3 + bird.id) > 0.75 ? 3 : 0;
+          const side = bird.facing < 0 ? 'left' : 'right';
+          // It turns side on to whoever is offering it a fish.
+          const dir = headingOf(`w${bird.id}`, bird.x, bird.y, side);
+          drawBird(bird.kind, bird.x, bird.y, pose, bird.meeting ? side : dir);
         }
         drawYardBirds();
       } else {
@@ -256,7 +276,7 @@ export function createWorldView() {
         if (def.glows) glows.push({ x, y: y - 14, r: 40 });
         if (placed.item === 'perch' && me.companion && me.map === 'house') {
           const bird = me.companion;
-          things.push({ y: y + 0.5, draw: () => stamp(birdSprite(bird, Math.sin(now * 0.7) > 0.8 ? 1 : 0, 1), x, y - 17) });
+          things.push({ y: y + 0.5, draw: () => stamp(birdSprite(bird, Math.sin(now * 0.7) > 0.8 ? 1 : 0, 'right'), x, y - 17) });
         }
       }
 
@@ -308,10 +328,10 @@ export function createWorldView() {
         if (tier === 3) glows.push({ x, y: y - 40, r: 46 });
       }
 
-      function drawBird(kind: BirdId, x: number, y: number, pose: BirdPose, facing: -1 | 1): void {
+      function drawBird(kind: BirdId, x: number, y: number, pose: BirdPose, dir: Dir): void {
         things.push({ y, draw: () => {
           shadow(x, y, 9);
-          stamp(birdSprite(kind, still && pose === 3 ? 0 : pose, facing), x, y);
+          stamp(birdSprite(kind, still && pose === 3 ? 0 : pose, dir), x, y);
         } });
         if (kind === 'swan' || kind === 'peacock') glows.push({ x, y: y - 12, r: 24, cool: true });
       }
@@ -330,7 +350,7 @@ export function createWorldView() {
           const along = Math.min(1, (t - leg) * 2.2);
           const x = from.x + (to.x - from.x) * along;
           const y = from.y + (to.y - from.y) * along;
-          drawBird(kind, x, y, along < 1 ? stride : Math.sin(now * 2 + i) > 0.7 ? 3 : 0, to.x < from.x ? -1 : 1);
+          drawBird(kind, x, y, along < 1 ? stridePose(walk) : Math.sin(now * 2 + i) > 0.7 ? 3 : 0, headingOf(`y${kind}`, x, y, 'right'));
         });
       }
 
@@ -370,7 +390,7 @@ export function createWorldView() {
       function drawPlayer(player: Player): void {
         const { x, y, dir } = player;
         const f = followerOf(world, player, dt);
-        if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stride : Math.sin(now * 1.3) > 0.92 ? 3 : 0, f.facing);
+        if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stridePose(walk) : Math.sin(now * 1.3) > 0.92 ? 3 : 0, headingOf(`f${player.id}`, f.x, f.y, 'right'));
         glows.push({ x, y: y - 12, r: 34, cool: true });
         const head = Math.round(y - cy) - (player.riding && player.companion ? 34 + SEAT[player.companion] : 40) - (player === me ? 0 : 9);
         const feeling = emotes.get(player.id);
@@ -386,12 +406,13 @@ export function createWorldView() {
         if (player.safe > 0 && player.hearts > 0 && Math.floor(now * 12) % 2 && !player.busy && player.safe < 1.2) return;
         things.push({ y, draw: () => {
           if (player.riding && player.companion) {
-            const facing = dir === 'left' ? -1 : dir === 'right' ? 1 : (lastFacing.get(player.id) ?? 1);
-            lastFacing.set(player.id, facing);
-            const pose: BirdPose = player.moving ? stride : 0;
+            const pose = player.moving ? stridePose(walk, BIRDS[player.companion].speed) : 0;
+            const { behind, front } = mountSprites(player.companion, pose, dir);
+            const back = dir === 'left' ? 3 : dir === 'right' ? -3 : pose === 1 ? -1 : pose === 2 ? 1 : 0;
             shadow(x, y, 10);
-            stamp(birdSprite(player.companion, pose, facing), x, y);
-            stamp(seatedSprite(player.look, dir), x - facing * 3, y - SEAT[player.companion] + 3 - (pose ? 1 : 0));
+            stamp(behind, x, y);
+            stamp(seatedSprite(player.look, dir), x + back, y - SEAT[player.companion] + (dir === 'down' ? -2 : 3) - (pose ? 1 : 0));
+            if (front) stamp(front, x, y);
             return;
           }
           shadow(x, y, 7);
@@ -532,6 +553,5 @@ export function createWorldView() {
   };
 }
 
-const lastFacing = new Map<PlayerId, -1 | 1>();
 
 export type WorldView = ReturnType<typeof createWorldView>;
