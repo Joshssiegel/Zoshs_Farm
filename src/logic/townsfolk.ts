@@ -12,6 +12,10 @@ export interface NpcDef {
   shop?: { stock: readonly ItemId[]; upgradesTools?: boolean };
 }
 
+/** What is remembered of the Lantern Festival before it is held again, and what is said of it after. */
+const USED_TO = 'We used to hold a Lantern Festival. The whole valley glowed.';
+const HELD = 'The Lantern Festival is back! Any night you like, let a wish lantern go at the big tree.';
+
 const BRAM_STOCK: readonly FurnitureId[] = ['rug', 'sofa', 'shelf', 'lamp', 'festive', 'plant', 'snowman', 'lantern', 'fence'];
 
 export const NPCS: Readonly<Record<NpcId, NpcDef>> = {
@@ -19,7 +23,7 @@ export const NPCS: Readonly<Record<NpcId, NpcDef>> = {
     id: 'maple', name: 'Mayor Maple', role: 'Mayor of Mistletoe Hollow',
     lines: [
       'Welcome to Mistletoe Hollow! Population: seven, plus birds.',
-      'We used to hold a Lantern Festival. The whole valley glowed.',
+      USED_TO,
       'If you lose your way, open your journal. There is a map in it.',
       'Trees and rocks grow back. The valley is generous like that.',
     ],
@@ -85,6 +89,13 @@ export const NPCS: Readonly<Record<NpcId, NpcDef>> = {
 };
 
 export const NPC_IDS = Object.keys(NPCS) as NpcId[];
+
+/** Someone's small talk just now, one line per visit in turn. */
+export function smallTalk(id: NpcId, night: boolean, festivalHeld: boolean): readonly string[] {
+  const { lines, nightLines = [] } = NPCS[id];
+  const all = night ? [...nightLines, ...lines] : lines;
+  return festivalHeld ? all.map((line) => (line === USED_TO ? HELD : line)) : all;
+}
 
 export function buyPrice(id: ItemId): number {
   return Math.ceil(itemInfo(id).value * 2.5);

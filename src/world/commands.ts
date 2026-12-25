@@ -31,6 +31,8 @@ export type Command =
   | { type: 'chat'; npc: NpcId }
   | { type: 'acceptQuest'; quest: QuestId }
   | { type: 'finishQuest'; quest: QuestId }
+  /** The festival's lanterns, for a farm that held it before there were any. */
+  | { type: 'lightLanterns' }
   | { type: 'landFish'; fish: FishId }
   | { type: 'feedBird'; bird: number; fish: FishId; scares: number }
   | { type: 'leaveBird'; bird: number; scared: boolean }
@@ -75,6 +77,7 @@ const SHAPES: { [T in Command['type']]: Record<Exclude<keyof Extract<Command, { 
   chat: { npc: keyOf(NPCS) },
   acceptQuest: { quest: keyOf(QUESTS) },
   finishQuest: { quest: keyOf(QUESTS) },
+  lightLanterns: {},
   landFish: { fish: idFrom(isFish) },
   feedBird: { bird: whole, fish: idFrom(isFish), scares: (v) => whole(v) && (v as number) >= 0 },
   leaveBird: { bird: whole, scared: flag },

@@ -8,6 +8,7 @@ import { QUESTS, questReady, type QuestView } from '../logic/quests';
 import { roll } from '../logic/random';
 import { buyPrice, NPCS } from '../logic/townsfolk';
 import type { Command } from './commands';
+import { holdFestival, lanternsOwed, wish } from './festival';
 import { hitFoes } from './foes';
 import { WELCOME } from './mail';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
@@ -29,6 +30,8 @@ export const SETTLE_SECONDS = 0.4;
 /** How close friends must be for a hug or a present, in pixels. */
 const ARMS_LENGTH = 64;
 export const MAX_SAY = 60;
+/** When people get up, by what they went to bed for. */
+export const WAKING = { morning: MORNING + 30, evening: EVENING + 60 } as const;
 
 /** Game minutes until things grow back. */
 const REGROW: Record<NodeKind, number> = { tree: 900, pine: 900, frostpine: 900, rock: 1100, bush: 700, crystal: 1400 };
@@ -146,6 +149,8 @@ function act(world: World, player: Player, tellTo: TellTo): void {
     moveTo(player, 'house', center(door.x), door.y * TILE - 2, 'up', tell);
   } else if (target.type === 'leave') {
     moveTo(player, 'valley', DOORSTEP.x, DOORSTEP.y, 'down', tell);
+  } else if (target.type === 'wish') {
+    wish(world, player, tellTo);
   } else if (target.type === 'seat') {
     const { x, y } = target;
     const place = freePlace(world, player, seatsOn(world, player.map).find((s) => s.x === x && s.y === y)!);
@@ -403,13 +408,16 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       if (player.quests[quest.id] !== 'active' || !questReady(quest, questView(world, player))) return;
       for (const goal of quest.goals) if (goal.type === 'bring') takeAll(player.bag, goal.items);
       player.quests[quest.id] = 'done';
-      if (quest.id === 'festival') world.festival = true;
+      if (quest.id === 'festival') holdFestival(world, player, tellTo);
       earn(player, quest.reward.coins, tell);
       gain(player, quest.reward.items, tell);
       gainXp(player, 30, tell);
       tell({ type: 'questDone', quest: quest.id });
       return;
     }
+    case 'lightLanterns':
+      if (lanternsOwed(world)) holdFestival(world, player, tellTo);
+      return;
     case 'landFish': {
       const { xp, count } = catchResult(player, command.fish);
       player.caught[command.fish] = count;
@@ -456,7 +464,7 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
 export function sleepTogether(world: World, tellTo: TellTo): void {
   const players = Object.values(world.players);
   if (players.length === 0 || players.some((p) => !p.abed)) return;
-  world.clock = Math.min(...players.map((p) => nextTime(world.clock, p.abed === 'morning' ? MORNING + 30 : EVENING + 60)));
+  world.clock = Math.min(...players.map((p) => nextTime(world.clock, WAKING[p.abed!])));
   for (const player of players) {
     player.abed = null;
     player.hearts = maxHearts(player);

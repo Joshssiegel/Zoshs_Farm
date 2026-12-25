@@ -2,6 +2,7 @@ import { BIRDS, type BirdId } from '../logic/birds';
 import type { FishId } from '../logic/fish';
 import type { Bag, FurnitureId, ItemId } from '../logic/items';
 import { levelFor } from '../logic/progress';
+import type { Festival } from '../logic/lanterns';
 import type { FoeId, QuestId, QuestLog } from '../logic/quests';
 import type { NpcId } from '../logic/townsfolk';
 import type { Mailbox } from './mail';
@@ -72,6 +73,8 @@ export interface Player {
   settle: number;
   safe: number;
   push: { x: number; y: number; t: number };
+  /** When they last let a wish lantern go. Not kept. */
+  wished?: number;
 }
 
 export interface Foe {
@@ -132,6 +135,8 @@ export interface World {
   grumpBack: number;
   /** The Lantern Festival has been held, so the town is lit up for good. */
   festival: boolean;
+  /** The latest festival to be held, whether or not it is still going. Null if that was before there were lanterns. */
+  lanterns: Festival | null;
 }
 
 export type WorldEvent = { player: PlayerId } & (
@@ -162,6 +167,10 @@ export type WorldEvent = { player: PlayerId } & (
   /** The host of a shared farm adds when, in its own milliseconds. No two remarks share one. */
   | { type: 'said'; text: string; at?: number }
   | { type: 'hug'; with: PlayerId }
+  /** The Lantern Festival begins, or goes on for longer. */
+  | { type: 'lanternsLit' }
+  /** A wish lantern let go: from where, and when by the world's clock. */
+  | { type: 'wish'; x: number; y: number; at: number }
   | { type: 'gave'; to: PlayerId; item: ItemId | 'coins'; count: number }
   | { type: 'gift'; from: PlayerId; item: ItemId | 'coins'; count: number }
   /** The note `id` is in the mailbox, or was not taken and nothing has left the bag. Only in a shared farm, like these: */
@@ -196,6 +205,8 @@ export type Target =
   /** Getting up again. */
   | { type: 'stand' }
   | { type: 'stove' }
+  /** The big tree, on a night for wish lanterns. */
+  | { type: 'wish' }
   | { type: 'sign'; text: string };
 
 export function maxHearts(player: Player): number {
@@ -218,7 +229,7 @@ export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
 export function createWorld(seed: number): World {
   return {
     clock: 8 * 60, seed: seed >>> 0, nextId: 1, players: {}, home: { tier: 0, placed: [] }, nodes: {}, foes: [], wild: [],
-    grumpBack: 0, festival: false,
+    grumpBack: 0, festival: false, lanterns: null,
   };
 }
 

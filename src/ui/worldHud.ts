@@ -8,7 +8,7 @@ import { setIcon } from '../scenes/icons';
 import { element, h, picture, setText } from './dom';
 
 const ACTIONS: Record<Target['type'], string> = {
-  foe: 'Bop', player: 'Hi!', friend: 'Pet', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', seat: 'Sit', stand: 'Get up', stove: 'Cook', sign: 'Read', mailbox: 'Look',
+  foe: 'Bop', player: 'Hi!', friend: 'Pet', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', seat: 'Sit', stand: 'Get up', stove: 'Cook', sign: 'Read', mailbox: 'Look', wish: 'Lantern',
 };
 
 /** What the big button says. At the mailbox that depends on what is in it. */
