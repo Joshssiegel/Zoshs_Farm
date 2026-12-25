@@ -1,9 +1,9 @@
-import { birdSprite, mountSprites, SEAT, stridePose, type BirdPose } from '../art/birds';
+import { birdSprite, mountSprites, nestledSprite, SEAT, stridePose, type BirdPose } from '../art/birds';
 import { homeSprite } from '../art/buildings';
 import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
-import { hugArmSprite, hugSprite, personSprite, seatedSprite, type LOOKS, type Step } from '../art/people';
+import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, type LOOKS, type Step } from '../art/people';
 import { newCanvas, type Sprite } from '../art/sprite';
 import { bedSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
@@ -14,6 +14,7 @@ import { hash2 } from '../logic/random';
 import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
+import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
 import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
@@ -48,6 +49,8 @@ interface Follower {
   x: number;
   y: number;
   moving: boolean;
+  /** Tucked in beside someone sitting. */
+  settled?: boolean;
 }
 
 /** A bird at home in the yard. Each screen lets them potter about in its own way. */
@@ -96,6 +99,10 @@ const HUG_STEP = 0.22;
 const HUG_GAP = 12;
 /** Walking off ends a hug, but not before it has been one. */
 const HUG_LEAST = 0.8;
+
+/** Seconds between hearts over two people on one seat, and how high up each seat is, in pixels. */
+const SEAT_HEARTS = 5;
+const SEAT_RISE = { bench: 0, sofa: 3, chair: 4 } as const;
 
 /** Two people in each other's arms. Only for show: neither has really moved. */
 interface Hug {
@@ -148,6 +155,10 @@ export function createWorldView() {
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let hugs: Hug[] = [];
+  /** How far each player is drawn from where they stand, on the way to a seat or back. */
+  const shifts = new Map<PlayerId, { x: number; y: number }>();
+  /** Seconds until the next heart over two people who share a seat, by the one on the left. */
+  const fondness = new Map<PlayerId, number>();
   let shade: HTMLCanvasElement | null = null;
   let walk = 0;
   let snowing = 0;
@@ -171,9 +182,19 @@ export function createWorldView() {
     return h.dir;
   };
 
-  const cameraFor = (map: GameMap, me: Player, w: number, h: number) => {
+  const cameraFor = (map: GameMap, me: { x: number; y: number }, w: number, h: number) => {
     const clamp = (at: number, view: number, size: number) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, at - view / 2)));
     return { x: Math.round(clamp(me.x, w, map.w * TILE)), y: Math.round(clamp(me.y - 10, h, map.h * TILE)) };
+  };
+
+  /** Where to draw a player: gliding on to a seat and off it, not jumping. */
+  const spotOf = (world: World, player: Player, dt: number, still: boolean) => {
+    const to = seenAt(world, player);
+    const [x, y] = [to.x - player.x, to.y - player.y];
+    const shift = shifts.get(player.id) ?? { x, y };
+    const left = still || Math.hypot(x - shift.x, y - shift.y) < 0.5 ? 0 : Math.exp(-14 * dt);
+    shifts.set(player.id, { x: x + (shift.x - x) * left, y: y + (shift.y - y) * left });
+    return { x: to.x + (shift.x - x) * left, y: to.y + (shift.y - y) * left };
   };
 
   const followerOf = (world: World, player: Player, dt: number): Follower | null => {
@@ -189,10 +210,14 @@ export function createWorldView() {
       followers.set(player.id, (f = { kind, x: from.x, y: from.y, moving: false }));
     }
     if (!f || Math.hypot(f.x - player.x, f.y - player.y) > 120) followers.set(player.id, (f = { kind: player.companion, x: player.x - 18, y: player.y - 1, moving: false }));
-    const dx = player.x - f.x;
-    const dy = player.y - f.y;
+    // Beside a seat, on its owner's side of it.
+    const seat = seatOf(world, player);
+    const right = seat && seat.places > 1 && player.seat!.place === seat.places - 1;
+    const dx = (seat ? (right ? (seat.x + seat.places) * TILE + 11 : seat.x * TILE - 11) : player.x) - f.x;
+    const dy = (seat ? (seat.y + 1) * TILE + 1 : player.y) - f.y;
     const distance = Math.hypot(dx, dy);
-    f.moving = distance > (f.moving ? 24 : 32);
+    f.moving = distance > (seat ? 1 : f.moving ? 24 : 32);
+    f.settled = seat !== null && !f.moving;
     if (f.moving) {
       const step = Math.min(distance, Math.max(40, distance * 2.6) * dt);
       const nx = f.x + (dx / distance) * step;
@@ -210,6 +235,11 @@ export function createWorldView() {
     emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
     /** Both people hear of a hug, so this may be called twice for one. */
     hug(a: Player, b: Player) {
+      if (shareSeat(a, b)) {
+        // Already side by side, so it takes no more than hearts, all at once.
+        fondness.set((a.seat!.place < b.seat!.place ? a : b).id, -1);
+        return;
+      }
       const again = hugs.find((g) => (g.left === a.id && g.right === b.id) || (g.left === b.id && g.right === a.id));
       if (again) {
         if (again.t > HUG_LEAST) Object.assign(again, { t: HUG_STEP, hearts: 0 });
@@ -238,7 +268,9 @@ export function createWorldView() {
     draw(ctx: CanvasRenderingContext2D, w: number, h: number, world: World, meId: PlayerId, now: number, dt: number, target: Target | null, ghost: Ghost | null, still: boolean): void {
       const me = world.players[meId]!;
       const map = mapOf(world, me.map);
-      camera = cameraFor(map, me, w, h);
+      const spots = new Map(Object.values(world.players).map((one) => [one.id, spotOf(world, one, dt, still)]));
+      const mySpot = spots.get(meId)!;
+      camera = cameraFor(map, mySpot, w, h);
       const { x: cx, y: cy } = camera;
       const p = canvasPaint(ctx);
       const dark = darkness(world.clock);
@@ -263,7 +295,7 @@ export function createWorldView() {
       };
       /** Tall things fade when they would hide the player. */
       const tall = (s: Sprite, x: number, y: number, shift = 0) => {
-        const hides = me.y < y - 3 && me.y > y - s.h + 12 && Math.abs(me.x - x) < s.w / 2 + 2;
+        const hides = mySpot.y < y - 3 && mySpot.y > y - s.h + 12 && Math.abs(mySpot.x - x) < s.w / 2 + 2;
         things.push({ y, draw: () => {
           if (hides) ctx.globalAlpha = 0.5;
           stamp(s, x + shift, y);
@@ -488,10 +520,16 @@ export function createWorldView() {
       }
 
       function drawPlayer(player: Player): void {
-        const { x, y, dir } = player;
+        const { dir } = player;
+        const { x, y } = spots.get(player.id)!;
+        const seat = seatOf(world, player);
         const f = followerOf(world, player, dt);
         yard.delete(`${player.id}:${player.companion}`);
-        if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stridePose(walk) : Math.sin(now * 1.3) > 0.92 ? 3 : 0, headingOf(`f${player.id}`, f.x, f.y, 'right'));
+        if (f?.settled) things.push({ y: f.y, draw: () => {
+          shadow(f.x, f.y, 9);
+          stamp(nestledSprite(f.kind), f.x, f.y);
+        } });
+        else if (f) drawBird(player.companion!, f.x, f.y, f.moving ? stridePose(walk) : Math.sin(now * 1.3) > 0.92 ? 3 : 0, headingOf(`f${player.id}`, f.x, f.y, 'right'));
         glows.push({ x, y: y - 12, r: 34, cool: true });
         const head = Math.round(y - cy) - (player.riding && player.companion ? 34 + SEAT[player.companion] : 40) - (player === me ? 0 : 9);
         const feeling = emotes.get(player.id);
@@ -507,6 +545,10 @@ export function createWorldView() {
         if (player.safe > 0 && player.hearts > 0 && Math.floor(now * 12) % 2 && !player.busy && player.safe < 1.2) return;
         // `drawHug` draws them, and the bird they hopped off.
         if (hugs.some((g) => g.left === player.id || g.right === player.id)) return;
+        if (seat) {
+          drawSitting(player, seat.kind, x, y);
+          return;
+        }
         things.push({ y, draw: () => {
           if (player.riding && player.companion) {
             const pose = player.moving ? stridePose(walk, BIRDS[player.companion].speed) : 0;
@@ -525,6 +567,23 @@ export function createWorldView() {
           stamp(personSprite(player.look, dir, step), x, y);
           if (swinging && dir !== 'up') drawTool(player);
         } });
+      }
+
+      function drawSitting(player: Player, kind: keyof typeof SEAT_RISE, x: number, y: number): void {
+        const mate = seatmate(world, player);
+        const left = player.seat!.place === 0;
+        if (!mate) fondness.delete(player.id);
+        else if (left) {
+          const wait = (fondness.get(player.id) ?? 1) - dt;
+          fondness.set(player.id, wait > 0 ? wait : SEAT_HEARTS);
+          if (wait < -0.5) effects.hearts(x + 8, y - 38);
+          else if (wait <= 0) effects.heart(x + 8, y - 40);
+        }
+        // Now and then a foot swings.
+        const kick = Math.floor(now * 3 + hash2(player.seat!.x, player.seat!.place, 3) * 20) % 16;
+        const step: Step = still || kick > 3 ? 0 : kick % 2 ? 1 : 2;
+        // Just after the seat itself.
+        things.push({ y: y + 0.5, draw: () => stamp(sittingSprite(player.look, step, mate ? (left ? 1 : -1) : 0), x, y - SEAT_RISE[kind]) });
       }
 
       function moveHugs(): void {

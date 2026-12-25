@@ -48,6 +48,7 @@ export function createEffects() {
     hearts(x: number, y: number) {
       for (let i = 0; i < 4; i++) live.push({ kind: 'heart', x: x - 12 + i * 8, y: y - (i % 2) * 6, t: -i * 0.12 });
     },
+    heart: (x: number, y: number) => void live.push({ kind: 'heart', x: x - 3, y, t: 0 }),
     clear: () => void (live = []),
     draw(ctx: CanvasRenderingContext2D, camX: number, camY: number, dt: number) {
       const p = canvasPaint(ctx);

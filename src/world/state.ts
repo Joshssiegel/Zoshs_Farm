@@ -36,6 +36,8 @@ export interface Player {
   busy: boolean;
   /** Tucked in and waiting for everyone else, until then. */
   abed: 'morning' | 'evening' | null;
+  /** The seat they are on, by its left tile, and which place of it. See `seats.ts`. */
+  seat: { x: number; y: number; place: number } | null;
   hearts: number;
   coins: number;
   xp: number;
@@ -177,6 +179,10 @@ export type Target =
   | { type: 'leave' }
   | { type: 'bed' }
   | { type: 'bench' }
+  /** Somewhere to sit, by its left tile. */
+  | { type: 'seat'; x: number; y: number }
+  /** Getting up again. */
+  | { type: 'stand' }
   | { type: 'stove' }
   | { type: 'sign'; text: string };
 
@@ -191,7 +197,7 @@ export const DOORSTEP = { x: center(HOUSE_DOOR.x), y: center(HOUSE_DOOR.y) + 4 }
 
 export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
   return {
-    id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false, abed: null,
+    id, name, look, map: 'valley', ...DOORSTEP, dir: 'down', steer: { x: 0, y: 0 }, moving: false, busy: false, abed: null, seat: null,
     hearts: 5, coins: 20, xp: 0, caught: {}, bag: {}, tools: 0, birds: {}, meals: {}, tastes: {}, companion: null, birdNames: {},
     riding: false, quests: {}, shooed: {}, chats: {}, swing: 0, safe: 0, push: { x: 0, y: 0, t: 0 },
   };

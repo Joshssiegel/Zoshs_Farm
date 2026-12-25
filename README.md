@@ -17,6 +17,7 @@ A cozy pixel-art game for phones and browsers. Pitch a tent in a snowy little va
 - **Fishing:** face any water. The pond, the river and shore, and the frost lake have different fish, and the odds change at night.
 - **Birds:** walk up to one and offer a fish. Hold to reach out, and let go when it looks at you. Every bird loves one kind of fish, likes a few and dislikes one, which changes the chance it stays. A bird that eats a fish it does not dislike and leaves is 8% more likely to stay next time. Rarer birds are faster to ride. You can name a bird when you befriend it. One comes along with you and the rest live in your yard: walk up to one there to swap or rename it, or use Birds in the journal.
 - **Grumps** wobble before they pounce, so step aside. If you run out of hearts you wake up at home with everything you had.
+- **Sit** on a town bench, a sofa or a chair. Benches and sofas have room for two. Walking gets you up.
 - A day lasts 12 minutes. Sleep in your bed to skip to morning, or nap until evening.
 
 ### Together
