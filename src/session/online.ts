@@ -146,9 +146,9 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
     for (const [id, row] of Object.entries(patch.players ?? {})) {
       const other = world.players[id];
       if (id === me || !row || !other) continue;
-      const [map, x, y, dir, moving, riding, busy, abed] = row;
+      const [map, x, y, dir, moving, riding, busy, abed, seat = null] = row;
       const fresh = other.map !== map;
-      Object.assign(other, { map, dir, moving: moving === 1, riding: riding === 1, busy: busy === 1, abed });
+      Object.assign(other, { map, dir, moving: moving === 1, riding: riding === 1, busy: busy === 1, abed, seat });
       send(`p${id}`, other, x, y, fresh);
     }
   };
@@ -286,7 +286,7 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
       if (command.type === 'act') {
         if (player.swing > 0 || player.busy) return;
         // Swing at once; the host says what came of it.
-        if (squareUp(world, player, targetFor(world, player))) player.swing = SWING_SECONDS;
+        if (squareUp(world, player, targetFor(world, player))) Object.assign(player, { swing: SWING_SECONDS, seat: null });
       }
       report();
       say({ t: 'do', command });
@@ -296,7 +296,10 @@ export function createOnlineSession(options: OnlineOptions): OnlineSession {
         const seconds = Math.min(dt, MAX_DT);
         if (state === 'live') {
           world.clock += seconds * MINUTES_PER_SECOND;
+          const { seat } = self();
           stepPlayer(world, self(), seconds);
+          // Walking against a wall gets you up without getting you anywhere, so `at` would not show it.
+          if (seat && !self().seat) say({ t: 'do', command: { type: 'stand' } });
         } else self().moving = false;
         for (const player of Object.values(world.players)) {
           if (player.id === me) continue;

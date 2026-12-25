@@ -1,3 +1,4 @@
+import { seenAt } from '../world/seats';
 import type { PlayerId, World } from '../world/state';
 import { element, h, setText } from './dom';
 
@@ -46,7 +47,8 @@ export function createTags(toScreen: (x: number, y: number) => { x: number; y: n
         tag.box.hidden = player.map !== map;
         tag.name.hidden = player.id === me;
         setText(tag.name, player.name);
-        const at = toScreen(Math.round(player.x) - camera.x, Math.round(player.y) - camera.y - (player.riding ? 52 : 37));
+        const { x, y } = seenAt(world, player);
+        const at = toScreen(Math.round(x) - camera.x, Math.round(y) - camera.y - (player.riding ? 52 : 37));
         tag.box.style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`;
       }
     },

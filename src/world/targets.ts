@@ -1,6 +1,7 @@
 import type { NpcId } from '../logic/townsfolk';
 import { canWish } from './festival';
 import { bedAt, houseFootprint, nodeAt, T, terrainAt, TILE } from './map';
+import { freePlace, seatmate, seatsOn } from './seats';
 import { mapOf, nodeGrown, placedRect } from './space';
 import type { Player, Target, World } from './state';
 
@@ -34,6 +35,20 @@ export function targetFor(world: World, player: Player): Target | null {
     }
   };
 
+  const considerFoes = () => {
+    for (const foe of world.foes) {
+      const distance = Math.hypot(foe.x - player.x, foe.y - player.y);
+      // A grump in reach comes before anything else.
+      if (distance <= FOE_REACH) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
+    }
+  };
+
+  // From a seat there is only whoever shares it, and getting up. And grumps.
+  if (player.seat) {
+    if (player.map === 'valley') considerFoes();
+    const mate = seatmate(world, player);
+    return best ?? (mate ? { type: 'player', id: mate.id } : { type: 'stand' });
+  }
   // Friends come after anything else in reach, so nobody gets in the way of the work.
   for (const p of Object.values(world.players)) {
     if (p !== player && p.map === player.map) consider({ type: 'player', id: p.id }, 12 + Math.hypot(p.x - px, p.y - 4 - py) / 2, 24);
@@ -43,11 +58,7 @@ export function targetFor(world: World, player: Player): Target | null {
     consider({ type: 'bed' }, gap(px, py, bed.x, bed.y, 1, 2), 10);
     consider({ type: 'leave' }, gap(px, py, map.door.x, map.door.y, 1, 1), 10);
   } else {
-    for (const foe of world.foes) {
-      const distance = Math.hypot(foe.x - player.x, foe.y - player.y);
-      // A grump in reach comes before anything else.
-      if (distance <= FOE_REACH) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
-    }
+    considerFoes();
     for (const npc of map.npcs) consider({ type: 'npc', id: npc.id as NpcId }, Math.max(0, gap(px, py, npc.x, npc.y, 1, 1) - 4), 14);
     for (const bird of world.wild) {
       const distance = Math.hypot(bird.x - px, bird.y - py);
@@ -79,6 +90,9 @@ export function targetFor(world: World, player: Player): Target | null {
     if (p.map !== player.map || p.item !== 'stove') continue;
     const r = placedRect(p);
     consider({ type: 'stove' }, gap(px, py, r.x, r.y, r.w, r.h), 10);
+  }
+  for (const seat of seatsOn(world, player.map)) {
+    if (freePlace(world, player, seat) !== null) consider({ type: 'seat', x: seat.x, y: seat.y }, gap(px, py, seat.x, seat.y, seat.places, 1), 10);
   }
   return best;
 }

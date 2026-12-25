@@ -88,20 +88,32 @@ function drawHat(p: Paint, look: Look, side: boolean, y: number): void {
   }
 }
 
-function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: Step, hugging = false): void {
+/** Sitting is only drawn from the front, with `step` kicking one foot or the other. */
+type Pose = 'standing' | 'hugging' | 'sitting' | 'sleeping';
+
+function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: Step, pose: Pose = 'standing'): void {
+  const hugging = pose === 'hugging';
+  const sitting = pose === 'sitting';
   const { skin, hair, coat, legs, boots } = look;
   const coatDark = dark(coat, 0.24);
   const hairDark = dark(hair, 0.25);
   const ground = 30;
   const short = look.small ? 3 : 0;
-  const bob = step === 0 ? 0 : -1;
+  const bob = sitting ? -2 : step === 0 ? 0 : -1;
 
   // Legs, one lifted at a time.
   const leg = (x: number, lift: number) => {
     p(x, ground - 5, 3, 4 - lift, legs);
     p(x, ground - 1 - lift, 3, 2, boots);
   };
-  if (dir === 'right') {
+  if (sitting) {
+    // Feet hanging over the edge. The lap goes over the coat, further down.
+    for (const [x, lift] of [[6, step === 1 ? 1 : 0], [13, step === 2 ? 1 : 0]] as const) {
+      p(x, ground - 4, 3, 3 - lift, dark(legs, 0.35));
+      p(x, ground - 1 - lift, 3, 1, boots);
+      p(x - 1, ground - lift, 5, 1, boots);
+    }
+  } else if (dir === 'right') {
     leg(step === 1 ? 6 : step === 2 ? 11 : 8, step === 1 ? 1 : 0);
     leg(step === 1 ? 12 : step === 2 ? 7 : 10, step === 2 ? 1 : 0);
   } else {
@@ -127,6 +139,15 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
     p(9, y + 6, 1, 1, look.trim);
   }
 
+  if (sitting) {
+    // Knees towards us, lit from above.
+    for (const x of [5, 12]) {
+      p(x, ground - 7, 5, 4, legs);
+      p(x, ground - 7, 5, 2, light(legs, 0.3));
+    }
+    p(10, ground - 7, 2, 2, dark(legs, 0.3));
+  }
+
   // Arms swing against the legs.
   const arm = (x: number, swing: number, shade: string) => {
     p(x, y + 1 + swing, 2, 5, shade);
@@ -136,8 +157,8 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
   if (dir === 'right') {
     if (!hugging) arm(step === 1 ? 12 : step === 2 ? 8 : 10, 0, coatDark);
   } else {
-    arm(4, step === 1 ? 1 : 0, coat);
-    arm(16, step === 2 ? 1 : 0, coatDark);
+    arm(4, step === 1 && !sitting ? 1 : 0, coat);
+    arm(16, step === 2 && !sitting ? 1 : 0, coatDark);
   }
 
   // Head: a big round one, so the hat and hair do the talking.
@@ -169,10 +190,14 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
       p(4, h + 6, 2, 3, hair);
       p(16, h + 6, 2, 3, hairDark);
       p(8, h + 6, 2, 1, hair);
-      p(7, h + 8, 2, 3, '#33203f');
-      p(13, h + 8, 2, 3, '#33203f');
-      p(7, h + 8, 1, 1, '#fff');
-      p(13, h + 8, 1, 1, '#fff');
+      if (pose === 'sleeping') {
+        for (const x of [7, 13]) p(x, h + 10, 2, 1, '#33203f');
+      } else {
+        p(7, h + 8, 2, 3, '#33203f');
+        p(13, h + 8, 2, 3, '#33203f');
+        p(7, h + 8, 1, 1, '#fff');
+        p(13, h + 8, 1, 1, '#fff');
+      }
       p(5, h + 11, 2, 1, '#f0958f');
       p(15, h + 11, 2, 1, '#f0958f');
     } else {
@@ -252,7 +277,7 @@ type Side = 'left' | 'right';
 /** Someone in a hug, facing `dir`, without the arm that shows. */
 export const hugSprite = cached((who: keyof typeof LOOKS, dir: Side): Sprite => {
   if (dir === 'left') return flipped(hugSprite(who, 'right'));
-  return makeSprite(PERSON_W, PERSON_H, (p) => drawPerson((x, y, w, h, c) => p(x, y + 3, w, h, c), LOOKS[who], 'right', 0, true), { ax: 11, ay: 34 });
+  return makeSprite(PERSON_W, PERSON_H, (p) => drawPerson((x, y, w, h, c) => p(x, y + 3, w, h, c), LOOKS[who], 'right', 0, 'hugging'), { ax: 11, ay: 34 });
 });
 
 /** The arm that goes round the other one's back, over both of them. One goes high and the other low. */
@@ -265,6 +290,17 @@ export const hugArmSprite = cached((who: keyof typeof LOOKS, dir: Side, low: boo
     p(22, y, 2, 2, mitts);
   }, { ax: 11, ay: 34 });
 });
+
+/** Sitting on a bench or a sofa, seen from the front. `lean` tips the head to the left (-1) or right (1). */
+export const sittingSprite = cached((who: keyof typeof LOOKS, kick: Step, lean: -1 | 0 | 1): Sprite =>
+  makeSprite(PERSON_W + 4, PERSON_H, (p) => drawPerson((x, y, w, h, c) => {
+    // Row by row, so that the head goes over further than the shoulders and the lap stays put.
+    for (let row = Math.round(y); row < Math.round(y + h); row++) p(x + 2 + (row < 17 ? lean * 2 : row < 21 ? lean : 0), row + 3, w, 1, c);
+  }, LOOKS[who], 'down', kick, 'sitting'), { ax: 13, ay: 34 }));
+
+/** Fast asleep: all that shows above the blanket. */
+export const sleepingSprite = cached((who: keyof typeof LOOKS): Sprite =>
+  makeCrop(makeSprite(PERSON_W, PERSON_H, (p) => drawPerson((x, y, w, h, c) => p(x, y + 3, w, h, c), LOOKS[who], 'down', 0, 'sleeping'), { ax: 11 }), 22));
 
 /** Sitting on a bird, or a dock: the same person without legs. */
 export const seatedSprite = cached((who: keyof typeof LOOKS, dir: Dir): Sprite => {

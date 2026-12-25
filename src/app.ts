@@ -112,6 +112,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
     if (!playing || away || talk.open) return;
     panel.show('Journal', journalPages(session, {
       settings: () => save.settings,
+      shared: () => farm !== null,
       change: changeSettings,
       canPlace,
       choose: takeAlong,
@@ -332,6 +333,8 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
 
   function act(): void {
     if (!walkable() || decorator.open) return;
+    // Sitting down ends the walk to the seat, or the thumb still on the stick would get you up again.
+    if (target?.type === 'seat') walking.release();
     if (target?.type === 'friend') pet(target.owner, target.kind);
     else session.send({ type: 'act' });
   }

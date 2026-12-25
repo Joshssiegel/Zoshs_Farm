@@ -164,7 +164,8 @@ input { font: inherit; font-size: 17px; width: 180px; padding: 8px; text-align: 
 #panel::backdrop { background: rgba(29, 33, 80, 0.6); }
 .ptop { display: flex; align-items: center; justify-content: space-between; }
 #ptabs { display: flex; gap: 4px; }
-.tab { flex: 1; min-width: 0; padding: 4px 2px; font-size: 12px; background: #ecd2a3; color: var(--ink); border-color: var(--line); }
+/* Longer words get more room, so that six fit at 320px. */
+.tab { flex: 1 1 auto; min-width: 0; padding: 4px 2px; font-size: 12px; background: #ecd2a3; color: var(--ink); border-color: var(--line); }
 .tab.on { background: var(--leaf); color: #fff; border-color: var(--leaf-dark); }
 #pbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 2px solid var(--line); }

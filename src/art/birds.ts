@@ -329,6 +329,16 @@ export const birdSprite = cached((id: BirdId, pose: BirdPose, dir: Dir): Sprite 
   return makeSprite(BIRD_W, BIRD_H, (p) => drawBird((x, y, w, h, c) => p(x + 5, y + 2, w, h, c), id, pose), { ax: 23, ay: 39 });
 });
 
+/** A bird that has settled down, with its legs tucked under it. */
+export const nestledSprite = cached((id: BirdId): Sprite => {
+  const s = birdSprite(id, 0, 'down');
+  const image = document.createElement('canvas');
+  image.width = s.w;
+  image.height = s.h - BUILDS[id].tall + 1;
+  image.getContext('2d')!.drawImage(s.image, 0, 0);
+  return { ...s, image, h: image.height, ay: image.height - 1 };
+});
+
 /** A bird with someone on it: what goes behind the rider, and what goes in front. */
 export const mountSprites = cached((id: BirdId, pose: BirdPose, dir: Dir): { behind: Sprite; front: Sprite | null } => {
   if (dir === 'left' || dir === 'right') return { behind: birdSprite(id, pose, dir), front: null };

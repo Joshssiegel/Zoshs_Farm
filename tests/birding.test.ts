@@ -44,6 +44,12 @@ describe('approaching a bird', () => {
     expect(updateBirding(eating, 'robin', 0.05, false).birding.phase).toBe('befriended');
     expect(updateBirding(resolve(eating, false), 'robin', 0.05, false).birding).toMatchObject({ phase: 'left', fed: true });
   });
+
+  it('does not wait for ever if the line to the world has dropped', () => {
+    let state: Birding = { phase: 'eating', fish: 'puff', scares: 0, t: 0, befriended: null };
+    for (let t = 0; t < 9; t += 0.05) state = updateBirding(state, 'robin', 0.05, false).birding;
+    expect(state).toEqual({ phase: 'left', fish: 'puff', fed: null });
+  });
 });
 
 describe('making friends', () => {

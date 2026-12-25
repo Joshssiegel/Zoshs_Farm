@@ -5,6 +5,7 @@ import { carryOut, face, moveTo, sleepTogether, type Tell } from './act';
 import type { Command } from './commands';
 import { stepFoes, stockFoes } from './foes';
 import { stepWildBirds, stockWildBirds } from './wildBirds';
+import { clearSeats } from './seats';
 import { slide } from './space';
 import { DOORSTEP, maxHearts, type Player, type PlayerId, type World, type WorldEvent } from './state';
 
@@ -31,6 +32,7 @@ export function stepPlayer(world: World, player: Player, dt: number): void {
   const { x, y } = player.steer;
   player.moving = false;
   if (player.busy || (x === 0 && y === 0)) return;
+  player.seat = null;
   if (player.swing === 0) face(player, x, y);
   // Swinging slows you down, but does not root you to the spot.
   const step = speedOf(player) * dt * (player.swing > 0 ? 0.35 : 1);
@@ -56,6 +58,7 @@ export function step(world: World, orders: readonly Order[], dt: number, reporte
     if (player) carryOut(world, player, command, tellFor);
   }
   sleepTogether(world, tellFor);
+  clearSeats(world);
 
   const seconds = Math.min(dt, MAX_DT);
   const before = Math.floor(world.clock);
@@ -69,6 +72,7 @@ export function step(world: World, orders: readonly Order[], dt: number, reporte
   }
   stepFoes(world, seconds, (player, foe, damage) => {
     const tell = tellFor(player);
+    player.seat = null;
     const d = Math.hypot(player.x - foe.x, player.y - foe.y) || 1;
     player.push = { x: ((player.x - foe.x) / d) * 130, y: ((player.y - foe.y) / d) * 130, t: 0.16 };
     if (player.riding) {

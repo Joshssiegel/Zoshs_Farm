@@ -17,7 +17,7 @@ export const PROTOCOL = 1;
 type Flag = 0 | 1;
 type FoeRow = [kind: FoeId, x: number, y: number, mode: Foe['mode'], moving: Flag, hurt: Flag];
 type BirdRow = [kind: BirdId, x: number, y: number, facing: -1 | 1, resting: Flag, meeting: Flag];
-type PlayerRow = [map: MapId, x: number, y: number, dir: Dir, moving: Flag, riding: Flag, busy: Flag, abed: Player['abed']];
+type PlayerRow = [map: MapId, x: number, y: number, dir: Dir, moving: Flag, riding: Flag, busy: Flag, abed: Player['abed'], seat?: Player['seat']];
 /** The parts of a player that others can see but that rarely change. */
 type AboutRow = [name: string, look: LookId, companion: BirdId | null, tools: number, birds: BirdId[], names?: Player['birdNames']];
 
@@ -40,7 +40,7 @@ type Table = (typeof TABLES)[number];
 export type Patch = { clock?: number; home?: World['home']; festival?: boolean; lanterns?: World['lanterns'] } & { [T in Table]?: Record<string, Shared[T][string] | null> };
 
 /** A player's own things, which only they are told about. Where they are is not here: their phone knows best. */
-const OWN = ['name', 'look', 'hearts', 'coins', 'xp', 'caught', 'bag', 'tools', 'birds', 'meals', 'tastes', 'companion', 'birdNames', 'riding', 'quests', 'shooed', 'chats', 'abed'] as const;
+const OWN = ['name', 'look', 'hearts', 'coins', 'xp', 'caught', 'bag', 'tools', 'birds', 'meals', 'tastes', 'companion', 'birdNames', 'riding', 'quests', 'shooed', 'chats', 'abed', 'seat'] as const;
 export type Own = Pick<Player, (typeof OWN)[number]>;
 
 /** Something said, as the farm remembers it. The name is the one they had then. */
@@ -84,6 +84,11 @@ export function ownOf(player: Player): Own {
 export function shareOf(world: World, moving: (id: PlayerId) => boolean): Shared {
   const table = <T, R>(things: readonly T[], id: (thing: T) => string | number, row: (thing: T) => R) => Object.fromEntries(things.map((thing) => [id(thing), row(thing)])) as Record<string, R>;
   const players = Object.values(world.players);
+  const whereabouts = (p: Player): PlayerRow => {
+    const row: PlayerRow = [p.map, Math.round(p.x), Math.round(p.y), p.dir, flag(moving(p.id)), flag(p.riding), flag(p.busy), p.abed];
+    if (p.seat) row.push(p.seat);
+    return row;
+  };
   return {
     home: world.home,
     festival: world.festival,
@@ -92,7 +97,7 @@ export function shareOf(world: World, moving: (id: PlayerId) => boolean): Shared
     foes: table(world.foes, (f) => f.id, (f): FoeRow => [f.kind, Math.round(f.x), Math.round(f.y), f.mode, flag(f.vx !== 0 || f.vy !== 0), flag(f.hurt > 0)]),
     birds: table(world.wild, (b) => b.id, (b): BirdRow => [b.kind, Math.round(b.x), Math.round(b.y), b.facing, flag(b.rest > 0), flag(b.meeting !== null)]),
     about: table(players, (p) => p.id, (p): AboutRow => [p.name, p.look, p.companion, p.tools, Object.keys(p.birds) as BirdId[], p.birdNames]),
-    players: table(players, (p) => p.id, (p): PlayerRow => [p.map, Math.round(p.x), Math.round(p.y), p.dir, flag(moving(p.id)), flag(p.riding), flag(p.busy), p.abed]),
+    players: table(players, (p) => p.id, whereabouts),
   };
 }
 
