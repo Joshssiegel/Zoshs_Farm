@@ -1,5 +1,6 @@
 import { birdImage } from '../art/things';
 import { clockText, dayNumber, isNight } from '../logic/clock';
+import { letterFor } from '../world/mail';
 import type { World, Player, Target } from '../world/state';
 import { maxHearts } from '../world/state';
 import { drawHeart } from '../scenes/effects';
@@ -7,8 +8,14 @@ import { setIcon } from '../scenes/icons';
 import { element, h, picture, setText } from './dom';
 
 const ACTIONS: Record<Target['type'], string> = {
-  foe: 'Bop', player: 'Hi!', friend: 'Pet', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', seat: 'Sit', stand: 'Get up', stove: 'Cook', sign: 'Read',
+  foe: 'Bop', player: 'Hi!', friend: 'Pet', npc: 'Talk', bird: 'Offer', node: 'Gather', water: 'Fish', enter: 'Go in', leave: 'Go out', bed: 'Sleep', bench: 'Build', seat: 'Sit', stand: 'Get up', stove: 'Cook', sign: 'Read', mailbox: 'Look', wish: 'Lantern',
 };
+
+/** What the big button says. At the mailbox that depends on what is in it. */
+function labelFor(target: Target | null, me: Player): string {
+  if (target?.type === 'mailbox') return letterFor(me) ? 'Read' : me.mail ? 'Write' : ACTIONS.mailbox;
+  return target ? ACTIONS[target.type] : 'Swing';
+}
 
 /** Hearts, clock, coins and the buttons over the world. */
 export function createWorldHud(on: { act(down: boolean): void; ride(): void; journal(): void; map(): void; decorate(): void; friends(): void; chat(): void }) {
@@ -39,7 +46,7 @@ export function createWorldHud(on: { act(down: boolean): void; ride(): void; jou
       element('chat').hidden = !shared;
       setText(element('clock'), `${isNight(world.clock) ? '☾' : '☀'} Day ${dayNumber(world.clock)} · ${clockText(world.clock)}`);
       setText(element('coins'), String(me.coins));
-      setText(act, target ? ACTIONS[target.type] : 'Swing');
+      setText(act, labelFor(target, me));
       act.classList.toggle('hot', target !== null);
       decorate.hidden = !canDecorate;
       const most = maxHearts(me);

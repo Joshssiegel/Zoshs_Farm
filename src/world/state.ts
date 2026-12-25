@@ -2,8 +2,10 @@ import { BIRDS, type BirdId } from '../logic/birds';
 import type { FishId } from '../logic/fish';
 import type { Bag, FurnitureId, ItemId } from '../logic/items';
 import { levelFor } from '../logic/progress';
+import type { Festival } from '../logic/lanterns';
 import type { FoeId, QuestId, QuestLog } from '../logic/quests';
 import type { NpcId } from '../logic/townsfolk';
+import type { Mailbox } from './mail';
 import { HOUSE_DOOR, TILE, type MapId } from './map';
 
 /**
@@ -59,11 +61,20 @@ export interface Player {
   shooed: Partial<Record<FoeId, number>>;
   /** Visits to each neighbour, which picks their next line. */
   chats: Partial<Record<NpcId, number>>;
+  /** Maple's letter has been read. */
+  welcomed?: true;
+  /**
+   * What the host of a shared farm says is in the mailbox, or null if it is too old to keep post.
+   * Only on this phone's own player there, and never stored with them.
+   */
+  mail?: Mailbox | null;
   /** Seconds left of a swing, of settling on a seat, of being safe after a knock, and of a knockback. */
   swing: number;
   settle: number;
   safe: number;
   push: { x: number; y: number; t: number };
+  /** When they last let a wish lantern go. Not kept. */
+  wished?: number;
 }
 
 export interface Foe {
@@ -124,6 +135,8 @@ export interface World {
   grumpBack: number;
   /** The Lantern Festival has been held, so the town is lit up for good. */
   festival: boolean;
+  /** The latest festival to be held, whether or not it is still going. Null if that was before there were lanterns. */
+  lanterns: Festival | null;
 }
 
 export type WorldEvent = { player: PlayerId } & (
@@ -154,9 +167,15 @@ export type WorldEvent = { player: PlayerId } & (
   /** The host of a shared farm adds when, in its own milliseconds. No two remarks share one. */
   | { type: 'said'; text: string; at?: number }
   | { type: 'hug'; with: PlayerId }
+  /** The Lantern Festival begins, or goes on for longer. */
+  | { type: 'lanternsLit' }
+  /** A wish lantern let go: from where, and when by the world's clock. */
+  | { type: 'wish'; x: number; y: number; at: number }
   | { type: 'gave'; to: PlayerId; item: ItemId | 'coins'; count: number }
   | { type: 'gift'; from: PlayerId; item: ItemId | 'coins'; count: number }
-  /** Only in a shared farm. */
+  /** The note `id` is in the mailbox, or was not taken and nothing has left the bag. Only in a shared farm, like these: */
+  | { type: 'noteLeft'; id: string; name: string }
+  | { type: 'noteRefused'; id: string; reason: string }
   | { type: 'arrived'; name: string }
   | { type: 'left'; name: string }
   | { type: 'landed'; fish: FishId; count: number }
@@ -180,11 +199,14 @@ export type Target =
   | { type: 'leave' }
   | { type: 'bed' }
   | { type: 'bench' }
+  | { type: 'mailbox' }
   /** Somewhere to sit, by its left tile. */
   | { type: 'seat'; x: number; y: number }
   /** Getting up again. */
   | { type: 'stand' }
   | { type: 'stove' }
+  /** The big tree, on a night for wish lanterns. */
+  | { type: 'wish' }
   | { type: 'sign'; text: string };
 
 export function maxHearts(player: Player): number {
@@ -207,7 +229,7 @@ export function createPlayer(id: PlayerId, name: string, look: LookId): Player {
 export function createWorld(seed: number): World {
   return {
     clock: 8 * 60, seed: seed >>> 0, nextId: 1, players: {}, home: { tier: 0, placed: [] }, nodes: {}, foes: [], wild: [],
-    grumpBack: 0, festival: false,
+    grumpBack: 0, festival: false, lanterns: null,
   };
 }
 
@@ -217,11 +239,16 @@ export function buddyLook(world: World): LookId {
   return (['berry', 'pine', ...LOOK_IDS] as const).find((look) => !worn.includes(look)) ?? 'berry';
 }
 
+/** Tidies something typed into one line of at most `most` characters. May come out empty. */
+export function cleanLine(text: string, most: number): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, most);
+}
+
 export const MAX_NAME = 12;
 
 /** Tidies something typed into a name. May come out empty. */
 export function cleanName(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME).trim();
+  return cleanLine(text, MAX_NAME).trim();
 }
 
 export function birdName(player: Player, bird: BirdId): string {

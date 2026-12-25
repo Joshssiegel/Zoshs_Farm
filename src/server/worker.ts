@@ -92,7 +92,7 @@ export class Farm extends DurableObject<Env> {
     if (!this.room) {
       const farm = this.stored();
       if (!farm) return answer({ error: 'missing' }, 404);
-      this.room = createRoom(farm, () => randomText(24));
+      this.room = createRoom(farm, () => randomText(24), Date.now, () => this.save());
     }
     const room = this.room;
     const { 0: theirs, 1: ours } = new WebSocketPair();

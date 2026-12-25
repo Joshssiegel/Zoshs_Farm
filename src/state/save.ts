@@ -95,6 +95,7 @@ function readPlayer(id: PlayerId, raw: Obj): Player {
     quests,
     shooed: tally(raw.shooed, within(FOE_NAMES)),
     chats: tally(raw.chats, within(NPCS)),
+    ...(raw.welcomed === true && { welcomed: true }),
   };
   player.hearts = isCount(raw.hearts) ? Math.min(maxHearts(player), Math.max(1, raw.hearts)) : maxHearts(player);
   return player;
@@ -106,6 +107,7 @@ export function readWorld(raw: Obj): World {
   if (isNumber(raw.clock) && raw.clock >= 0) world.clock = raw.clock;
   if (isNumber(raw.grumpBack)) world.grumpBack = raw.grumpBack;
   world.festival = raw.festival === true;
+  if (isObject(raw.lanterns) && isNumber(raw.lanterns.from) && isNumber(raw.lanterns.until)) world.lanterns = { from: raw.lanterns.from, until: raw.lanterns.until };
   if (isObject(raw.home)) {
     const { tier, placed } = raw.home;
     if (isCount(tier) && tier < HOME_TIERS.length) world.home.tier = tier;

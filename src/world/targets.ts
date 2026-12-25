@@ -1,4 +1,5 @@
 import type { NpcId } from '../logic/townsfolk';
+import { canWish } from './festival';
 import { bedAt, houseFootprint, nodeAt, T, terrainAt, TILE } from './map';
 import { freePlace, seatmate, seatsOn } from './seats';
 import { mapOf, nodeGrown, placedRect } from './space';
@@ -7,6 +8,8 @@ import type { Player, Target, World } from './state';
 /** How far the player can reach, in pixels, from a point just in front of them. */
 const REACH = 15;
 export const FOE_REACH = 30;
+/** A bop sends a grump out of reach. It stays what the player is aiming at until it is this far off. */
+const FOE_CLOSE = 48;
 
 export function facing(player: Player): { x: number; y: number } {
   return { down: { x: 0, y: 1 }, up: { x: 0, y: -1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } }[player.dir];
@@ -38,7 +41,7 @@ export function targetFor(world: World, player: Player): Target | null {
     for (const foe of world.foes) {
       const distance = Math.hypot(foe.x - player.x, foe.y - player.y);
       // A grump in reach comes before anything else.
-      if (distance <= FOE_REACH) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
+      if (distance <= (foe.by.includes(player.id) ? FOE_CLOSE : FOE_REACH)) consider({ type: 'foe', id: foe.id }, distance / 100 - 1, 0);
     }
   };
 
@@ -73,10 +76,13 @@ export function targetFor(world: World, player: Player): Target | null {
       }
     }
     for (const prop of map.props) {
-      if (prop.kind !== 'workbench' && prop.kind !== 'sign') continue;
-      const target: Target = prop.kind === 'sign' ? { type: 'sign', text: prop.text ?? '' } : { type: 'bench' };
+      if (prop.kind !== 'workbench' && prop.kind !== 'sign' && (prop.kind !== 'mailbox' || player.mail === null)) continue;
+      const target: Target = prop.kind === 'sign' ? { type: 'sign', text: prop.text ?? '' } : { type: prop.kind === 'mailbox' ? 'mailbox' : 'bench' };
       consider(target, gap(px, py, prop.x, prop.y, prop.w, prop.h), 10);
     }
+    // After the work, and after a friend you turn to, but before one who just stands beside you.
+    const tree = canWish(world) ? map.props.find((prop) => prop.kind === 'bigtree') : undefined;
+    if (tree) consider({ type: 'wish' }, 16 + gap(px, py, tree.x, tree.y, tree.w, tree.h) / 4, 20);
     // The house's front door. The tent is one big door.
     const house = houseFootprint(world.home.tier);
     if (world.home.tier === 0) consider({ type: 'bed' }, gap(px, py, house.x, house.y, house.w, house.h), 8);

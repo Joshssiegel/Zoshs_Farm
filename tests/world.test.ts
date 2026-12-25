@@ -204,6 +204,33 @@ describe('grumps', () => {
     expect(me).toMatchObject({ hearts: 5, coins: 20, bag: { wood: 5 } });
   });
 
+  it('stay what you are aiming at after a bop, tree or no tree', () => {
+    const { world, me, run } = farm({ ...FIELD, dir: 'right' });
+    const node = getMap('valley', 0).nodes.find((n) => n.kind === 'tree' && !blocked(world, 'valley', n.x, n.y + 1) && !blocked(world, 'valley', n.x + 1, n.y + 1) && !blocked(world, 'valley', n.x + 2, n.y + 1) && !blocked(world, 'valley', n.x + 3, n.y + 1))!;
+    Object.assign(me, { x: center(node.x), y: center(node.y + 1), dir: 'up' });
+    const foe = makeFoe(world, 'frostling', me.x + 28, me.y);
+    // One that has not been bopped only counts in reach.
+    foe.x = me.x + 34;
+    world.foes = [foe];
+    expect(targetFor(world, me)).toEqual({ type: 'node', id: node.id });
+    foe.x = me.x + 28;
+    run(0, { type: 'act' });
+    expect(foe.x).toBeGreaterThan(me.x + 34);
+    const seen: WorldEvent[] = [];
+    for (let i = 0; i < 40 && world.foes.length > 0; i++) {
+      expect(targetFor(world, me)).toEqual({ type: 'foe', id: foe.id });
+      seen.push(...run(0.05, { type: 'act' }));
+    }
+    expect(types(seen)).toContain('bop');
+    expect(types(seen)).not.toContain('tap');
+    // Far off or gone, it leaves the tree to be gathered.
+    Object.assign(me, { x: center(node.x), y: center(node.y + 1), dir: 'up' });
+    world.foes = [Object.assign(foe, { x: me.x + 50, y: me.y })];
+    expect(targetFor(world, me)).toEqual({ type: 'node', id: node.id });
+    world.foes = [];
+    expect(targetFor(world, me)).toEqual({ type: 'node', id: node.id });
+  });
+
   it('leave anyone busy alone', () => {
     const { world, run } = farm({ ...FIELD, busy: true });
     world.foes = [makeFoe(world, 'grumpkin', FIELD.x + 20, FIELD.y)];

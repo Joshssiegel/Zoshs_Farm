@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HOME_TIERS } from '../src/logic/crafting';
+import { isNight } from '../src/logic/clock';
 import { createRoom, foundFarm, MAX_SAID, readFarm, type FarmRecord, type Link } from '../src/server/room';
 import { createUnread } from '../src/session/remarks';
 import { createOnlineSession, type OnlineSession } from '../src/session/online';
@@ -8,6 +9,8 @@ import { defaultSave, addPlayer } from '../src/state/save';
 import { readCommand } from '../src/world/commands';
 import { makeFoe } from '../src/world/foes';
 import { seenAt } from '../src/world/seats';
+import { FOE_REACH, targetFor } from '../src/world/targets';
+import { lanternsOwed } from '../src/world/festival';
 import { center, DOORSTEP, type World, type WorldEvent } from '../src/world/state';
 
 /** A host and some phones joined by a pretend network, all on one pretend clock. */
@@ -187,6 +190,22 @@ describe('a shared farm', () => {
     expect(own(sam).shooed.grumpkin).toBe(1);
   });
 
+  it('agrees with every phone on which grump is being aimed at', () => {
+    const { room, josh, sam, run } = valley();
+    room.world.foes = [];
+    const foe = makeFoe(room.world, 'frostling', own(josh).x, own(josh).y + 28);
+    room.world.foes.push(foe);
+    run(0.3);
+    josh.session.send({ type: 'act' });
+    run(0.2);
+    const copy = josh.session.world.foes.find((f) => f.id === foe.id)!;
+    expect(Math.hypot(copy.x - own(josh).x, copy.y - own(josh).y)).toBeGreaterThan(FOE_REACH);
+    expect(targetFor(josh.session.world, own(josh))).toEqual({ type: 'foe', id: foe.id });
+    expect(targetFor(room.world, room.world.players[josh.session.me]!)).toEqual({ type: 'foe', id: foe.id });
+    // Sam has not bopped it.
+    expect(targetFor(sam.session.world, own(sam))).not.toEqual({ type: 'foe', id: foe.id });
+  });
+
   it('lets a bird be befriended, and nobody else barge in', () => {
     const { room, josh, sam, run } = valley(0.1, (w) => Object.assign(w.players.p1!, { bag: { ginger: 30 }, dir: 'down' }));
     room.world.wild = [{ id: 900, kind: 'duck', x: own(josh).x, y: own(josh).y + 16, toX: 0, toY: 0, facing: 1, rest: 99, stay: 999, meeting: null }];
@@ -317,6 +336,84 @@ describe('a shared farm', () => {
     const { room } = valley();
     const { said: _said, since: _since, ...old } = JSON.parse(JSON.stringify(room.store()));
     expect(readFarm(old)).toMatchObject({ said: [], since: {}, name: 'Josh' });
+  });
+
+  it('holds the Lantern Festival for everyone, also those who come later', () => {
+    const { room, josh, sam, phone, run } = valley(0.06, (w) => {
+      w.home.tier = 3;
+      w.clock = 10 * 60;
+      Object.assign(w.players.p1!, { quests: { festival: 'active' }, birds: { duck: 1, robin: 1, owl: 1, heron: 1 } });
+    });
+    expect(sam.session.world.lanterns).toBeNull();
+    josh.session.send({ type: 'finishQuest', quest: 'festival' });
+    run(0.5);
+    for (const p of [josh, sam]) {
+      expect(p.session.world.lanterns).toEqual(room.world.lanterns);
+      expect(p.session.world.festival).toBe(true);
+      expect(p.session.world.clock).toBeCloseTo(room.world.clock, -1);
+      expect(p.events).toContainEqual({ type: 'questDone', quest: 'festival', player: josh.session.me });
+    }
+    const late = phone({ name: 'Wren', look: 'plum' });
+    run(0.5);
+    expect(late.session.world.lanterns).toEqual(room.world.lanterns);
+    expect(readFarm(JSON.parse(JSON.stringify(room.store())))!.world.lanterns).toEqual(room.world.lanterns);
+  });
+
+  it('lights the lanterns once for a farm that held the festival before there were any', () => {
+    const { room, josh, sam, run } = valley(0.06, (w) => {
+      w.festival = true;
+      w.clock = 10 * 60;
+    });
+    const coins = own(sam).coins;
+    expect(lanternsOwed(sam.session.world)).toBe(true);
+    sam.session.send({ type: 'lightLanterns' });
+    run(0.5);
+    expect(josh.events).toContainEqual({ type: 'lanternsLit', player: sam.session.me });
+    expect(isNight(josh.session.world.clock)).toBe(true);
+    const { lanterns } = josh.session.world;
+    expect(lanterns).toEqual(room.world.lanterns);
+    // Only the once, whatever a phone may ask.
+    josh.session.send({ type: 'lightLanterns' });
+    run(0.5);
+    expect(room.world.lanterns).toEqual(lanterns);
+    expect(own(sam)).toMatchObject({ coins, bag: {}, quests: {} });
+  });
+
+  it('shows everyone the same wish lanterns, without storing anything for them', () => {
+    const { room, josh, sam, run } = valley(0.06, (w) => {
+      w.festival = true;
+      w.clock = 22 * 60;
+      Object.assign(w.players.p1!, { x: 66 * 16, y: 45 * 16, dir: 'up' });
+    });
+    // Look up at the tree: where someone faces is not stored.
+    josh.session.send({ type: 'steer', x: 0, y: -1 });
+    run(0.2);
+    josh.session.send({ type: 'steer', x: 0, y: 0 });
+    run(0.5);
+    room.takeChanged();
+    josh.session.send({ type: 'act' });
+    run(0.5);
+    const wishes = (p: typeof josh) => p.events.filter((e) => e.type === 'wish');
+    expect(wishes(josh)).toHaveLength(1);
+    expect(wishes(sam)).toEqual(wishes(josh));
+    expect(room.takeChanged()).toBe(false);
+  });
+
+  it('copes with a host from before the lanterns', () => {
+    let on: Parameters<Parameters<typeof createOnlineSession>[0]['connect']>[0];
+    const session = createOnlineSession({ hello: { key: 'k' }, joined: () => {}, ended: () => {}, connect: (line) => ((on = line), { send: () => {}, close: () => {} }) });
+    const { room } = valley();
+    let hi = '';
+    room.receive({ send: (text) => void (hi ||= text), close: () => {} }, JSON.stringify({ t: 'hello', v: PROTOCOL, name: 'Wren', look: 'plum' }));
+    const old = JSON.parse(hi);
+    delete old.shared.lanterns;
+    old.shared.festival = true;
+    on!.open();
+    on!.text(JSON.stringify(old));
+    expect(session.state).toBe('live');
+    expect(lanternsOwed(session.world)).toBe(false);
+    session.send({ type: 'lightLanterns' });
+    expect(session.world.lanterns!.until).toBeLessThan(session.world.clock);
   });
 
   it('keeps everyone and everything when stored, whoever is there', () => {

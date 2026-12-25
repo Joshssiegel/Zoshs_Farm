@@ -1,5 +1,17 @@
 # Notes
 
+## The Lantern Festival (December 2026)
+
+- Finishing the quest moves the clock to 9 pm at once, for everyone, and screens play the evening falling over five seconds. At night the clock is left alone, unless there is hardly any night left.
+- Where every lantern is follows from the clock (`src/logic/lanterns.ts`). The world only stores when the festival began and when its last lantern goes up, so whoever comes in late, or was fishing or indoors, sees the same sky.
+- Maple asks before lighting anything, as the clock moves for everyone. Farm-mates are told, not asked.
+- Everyone who finishes the quest on a shared farm gets the festival. If one is still going, it goes on for longer and the clock is left alone.
+- A farm that held the festival before there were lanterns (`festival` without `lanterns`) may light them once, by asking Maple. There is no second reward.
+- Friends are told, never moved. Someone fishing gets a line over the pond, and the toast when they come out. Whoever is in bed wakes, rested, if the time they wanted has gone by. The rest may sleep on.
+- Just before morning the clock skips that whole day. Birds being met, grumps and half-chopped trees stay as they are, and what was growing back has done so.
+- A wish lantern is an event, not part of the world, so letting one go stores nothing. One let go within four seconds of a friend's rises beside it.
+- With reduced motion, lanterns lift only a little, without swaying, and fade in and out.
+
 ## Playing together (December 2026)
 
 ### Decisions
@@ -10,6 +22,9 @@
 - A phone in the background leaves after about 20 seconds, and one left untouched dozes off after 15 minutes, so forgotten tabs do not use up the free hours.
 - Shared farms are saved within 5 seconds of anything happening, so a deploy or a crash can cost a few seconds.
 - The fishing buddy wears whatever nobody present is wearing.
+- The mailbox holds notes on a shared farm (`src/world/mail.ts`). The host keeps them in the farm's record, beside the bags, and stores the farm before it says a note was left, so an item is always in exactly one bag or one note.
+- A phone makes up an id for each note and asks again after losing the line until it hears back; the host remembers the last few ids, so asking twice leaves it once. A letter counts as read when it is closed, not when it is opened, and only then does its item go into the bag.
+- A phone whose host does not send `mail` shows a plain mailbox with nothing to press. A host rolled back to before there was post would drop waiting notes, with what is in them, the next time it stores the farm.
 
 ### Checked
 - Unit tests over a pretend network with delay: walking, cheating, gifts, sleeping, grumps, birds, dropped lines, second devices, storage and nonsense messages.

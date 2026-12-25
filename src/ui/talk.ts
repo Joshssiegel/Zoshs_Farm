@@ -1,4 +1,4 @@
-import { button, element, h, picture } from './dom';
+import { button, element, h, ignoreOldPress, picture } from './dom';
 
 export interface Choice {
   label: string;
@@ -8,6 +8,7 @@ export interface Choice {
 /** The speech box along the bottom, for people, signs and beds. */
 export function createTalk(changed: () => void) {
   const box = element('talk');
+  const appears = ignoreOldPress(box);
   let open = false;
   const close = () => {
     if (!open) return;
@@ -33,6 +34,7 @@ export function createTalk(changed: () => void) {
         h('div', 'speech', face && picture(face, 'face'), h('div', '', h('strong', '', name), h('p', '', text))),
         h('div', 'row', ...buttons),
       );
+      appears();
       box.hidden = false;
       open = true;
       changed();

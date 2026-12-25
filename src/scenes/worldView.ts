@@ -4,21 +4,26 @@ import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
 import { hugArmSprite, hugSprite, personSprite, seatedSprite, sittingSprite, sleepingSprite, type LOOKS, type Step } from '../art/people';
-import type { Sprite } from '../art/sprite';
+import { mailboxSprite } from '../art/mail';
+import { mix, type Sprite } from '../art/sprite';
 import { bedSprite, candleSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
 import { darkness, minuteOfDay } from '../logic/clock';
 import { FURNITURE, type FurnitureId } from '../logic/items';
-import { questFor } from '../logic/quests';
+import { questFor, type FoeId } from '../logic/quests';
 import { hash2 } from '../logic/random';
 import type { NpcId } from '../logic/townsfolk';
 import { questView, SWING_SECONDS } from '../world/act';
+import { letterFor } from '../world/mail';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
+import { lanternsOwed } from '../world/festival';
 import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
 import { mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
+import { cheerAt, cheerSprite, wayOut, type Cheer } from './cheers';
 import { createEffects, drawHeart, drawText } from './effects';
+import { createLanterns } from './lanterns';
 import { createLamplight } from './lamplight';
 import { canvasPaint, line, type Paint } from './pixels';
 import { createYardBirds, DOZED, TUCKED, type YardBird } from './yardBirds';
@@ -61,6 +66,7 @@ const LAMP_LIKE: Partial<Record<PropKind, { dy: number; r: number }>> = {
 /** The lights strung across the square for the festival, from lamp to lamp. */
 const STRINGS = [[59, 38, 66, 34], [66, 34, 73, 38], [59, 46, 59, 38], [73, 38, 73, 46], [59, 46, 66, 48], [66, 48, 73, 46]] as const;
 const BULBS = ['#ffd166', '#ff9ab0', '#a5e6ff', '#b8f0a0'];
+const DIM_BULBS = BULBS.map((color) => mix(color, '#33203f', 0.35));
 
 const EMOTE_SECONDS = 2.4;
 
@@ -123,11 +129,13 @@ const variantOf = (x: number, y: number) => {
 export function createWorldView() {
   const ground = createGround();
   const effects = createEffects();
+  const lanterns = createLanterns();
   const followers = new Map<PlayerId, Follower>();
   const yard = createYardBirds();
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
   let hugs: Hug[] = [];
+  let cheers: Cheer[] = [];
   const lamplight = createLamplight();
   /** How far each player is drawn from where they stand, on the way to a seat or back. */
   const shifts = new Map<PlayerId, { x: number; y: number }>();
@@ -206,6 +214,11 @@ export function createWorldView() {
     effects,
     shake: (node: string) => void shaking.set(node, 0.3),
     emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
+    /** A grump has cheered up, thanks to someone standing at `fromX`. */
+    cheer(world: World, kind: FoeId, x: number, y: number, fromX: number) {
+      cheers.push({ kind, x, y, way: wayOut(x, y, fromX, (tx, ty) => fits(world, 'valley', tx, ty)), since: null, hearts: 0 });
+    },
+    wish: lanterns.release,
     /** Both people hear of a hug, so this may be called twice for one. */
     hug(a: Player, b: Player) {
       if (shareSeat(a, b)) {
@@ -262,6 +275,8 @@ export function createWorldView() {
       /** Signs for the player, drawn last so the night does not dim them. */
       const marks: (() => void)[] = [];
       const glows: Glow[] = [];
+      /** Bulbs on strings, drawn over the night so they keep their colours. */
+      const bulbs: [x: number, y: number, color: string][] = [];
       walk += dt;
       const stride = (Math.floor(walk * 7) % 2 ? 1 : 2) as 1 | 2;
       if (headings.size > 200) headings.clear();
@@ -317,9 +332,14 @@ export function createWorldView() {
           const y = (prop.y + prop.h) * TILE - 1;
           if (!seen(x, y, 90)) continue;
           if (prop.w < 4) shadow(x, y, prop.w * 7);
-          tall(propSprite(prop.kind, variantOf(prop.x, prop.y), world.festival), x, y);
+          const flag = prop.kind === 'mailbox' && letterFor(me) !== null;
+          // Enough light to see the flag by.
+          if (flag) glows.push({ x: x + 3, y: y - 24, r: 18 });
+          tall(prop.kind === 'mailbox' ? mailboxSprite(flag) : propSprite(prop.kind, variantOf(prop.x, prop.y), world.festival), x, y);
           const lamp = LAMP_LIKE[prop.kind];
           if (lamp) glows.push({ x, y: y + lamp.dy, r: lamp.r });
+          // Its star.
+          if (prop.kind === 'bigtree' && world.festival) glows.push({ x, y: y - 94, r: 16, cool: true });
           if (prop.w >= 5) for (const side of [-0.32, 0.32]) glows.push({ x: x + side * prop.w * TILE, y: y - 14, r: 22 });
         }
         drawHome();
@@ -336,6 +356,7 @@ export function createWorldView() {
           if (foe.mode === 'windup') marks.push(() => drawText(ctx, '!', Math.round(foe.x - cx) - 1, Math.round(foe.y - cy) - (big ? 58 : 36), '#ffd166'));
           if (foe.kind !== 'grumpkin') glows.push({ x: foe.x, y: foe.y - 8, r: big ? 40 : 18 });
         }
+        drawCheers();
         for (const bird of world.wild) {
           if (!seen(bird.x, bird.y)) continue;
           const hopping = bird.rest <= 0 && !bird.meeting;
@@ -378,9 +399,11 @@ export function createWorldView() {
       for (const thing of things) thing.draw();
       if (map.id === 'valley' && world.festival) drawStrings();
 
+      if (map.id === 'valley') lanterns.draw(ctx, world, cx, cy, w, h, now, still, glows, [...spots.values(), ...map.npcs.map((n) => ({ x: center(n.x), y: n.y * TILE + 14 }))]);
       effects.draw(ctx, cx, cy, dt);
       if (!still && map.id === 'valley') drawWeather();
       drawLight();
+      for (const [x, y, color] of bulbs) p(x, y, 3, 4, color);
       effects.draw(ctx, cx, cy, dt, true);
       for (const mark of marks) mark();
       if (ghost) drawGhost(ghost);
@@ -419,6 +442,28 @@ export function createWorldView() {
           }
         } });
         if (tier === 3) glows.push({ x, y: y - 40, r: 46 });
+      }
+
+      function drawCheers(): void {
+        cheers = cheers.filter((cheer) => {
+          const look = cheerAt(cheer.kind, cheer.way, now - (cheer.since ??= now), still);
+          if (!look) return false;
+          const big = cheer.kind === 'bigGrump';
+          const x = cheer.x + look.dx;
+          const y = cheer.y + look.dy;
+          if (look.hearts > cheer.hearts) {
+            cheer.hearts = look.hearts;
+            effects.heart(x + (look.hearts % 2 ? -1 : 1) * (big ? 14 : 6), y - (big ? 40 : 22));
+          }
+          things.push({ y, draw: () => {
+            ctx.globalAlpha = look.alpha;
+            shadow(x, y, big ? 18 : 9);
+            figure(cheerSprite(cheer.kind, look), x, y - look.up);
+            ctx.globalAlpha = 1;
+          } });
+          if (cheer.kind !== 'grumpkin') glows.push({ x, y: y - 8, r: (big ? 40 : 18) * look.alpha });
+          return true;
+        });
       }
 
       function drawBird(kind: BirdId, x: number, y: number, pose: BirdPose, dir: Dir): void {
@@ -487,10 +532,13 @@ export function createWorldView() {
           shadow(x, y, 7);
           figure(personSprite(look, dir, 0), x, y);
         } });
+        // The host of the festival is not to be left in the dark.
+        if (id === 'maple' && world.festival) glows.push({ x, y: y - 18, r: 30 });
         const quest = questFor(id, me.quests, questView(world, me));
-        if (!quest || quest.status === 'active') return;
+        const owed = id === 'maple' && lanternsOwed(world);
+        if ((!quest || quest.status === 'active') && !owed) return;
         const bounce = still ? 0 : Math.round(Math.sin(now * 4) * 1.5);
-        marks.push(() => drawMark(Math.round(x - cx), Math.round(y - cy) - 48 + bounce, quest.status === 'ready'));
+        marks.push(() => drawMark(Math.round(x - cx), Math.round(y - cy) - 48 + bounce, quest?.status !== 'offer'));
       }
 
       function drawMark(x: number, y: number, ready: boolean): void {
@@ -655,7 +703,7 @@ export function createWorldView() {
             const y = y0 * TILE - 20 + (y1 - y0) * TILE * t + Math.sin(t * Math.PI) * 12 - cy;
             p(x, y - 1, 2, 1, '#4a4460');
             const on = still || Math.sin(now * 2 + i * 1.7 + s) > -0.6;
-            p(x, y, 3, 4, on ? BULBS[(i + s) % 4]! : '#b9a27a');
+            bulbs.push([x, y, (on ? BULBS : DIM_BULBS)[(i + s) % 4]!]);
             if (i % 3 === 1) glows.push({ x: x + cx, y: y + cy, r: 22 });
           }
         });
