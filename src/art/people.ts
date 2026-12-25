@@ -88,7 +88,7 @@ function drawHat(p: Paint, look: Look, side: boolean, y: number): void {
   }
 }
 
-function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: Step): void {
+function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: Step, hugging = false): void {
   const { skin, hair, coat, legs, boots } = look;
   const coatDark = dark(coat, 0.24);
   const hairDark = dark(hair, 0.25);
@@ -132,8 +132,10 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
     p(x, y + 1 + swing, 2, 5, shade);
     p(x, y + 6 + swing, 2, 2, look.mitts);
   };
-  if (dir === 'right') arm(step === 1 ? 12 : step === 2 ? 8 : 10, 0, coatDark);
-  else {
+  // In a hug they are drawn apart, to go round the other person.
+  if (dir === 'right') {
+    if (!hugging) arm(step === 1 ? 12 : step === 2 ? 8 : 10, 0, coatDark);
+  } else {
     arm(4, step === 1 ? 1 : 0, coat);
     arm(16, step === 2 ? 1 : 0, coatDark);
   }
@@ -177,8 +179,15 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
       p(4, h + 2, 13, 4, hair);
       p(4, h + 5, 7, 6, hair);
       p(5, h + 10, 4, 2, hairDark);
-      p(14, h + 8, 2, 3, '#33203f');
-      p(14, h + 8, 1, 1, '#fff');
+      if (hugging) {
+        // Eyes shut, smiling.
+        p(13, h + 9, 3, 1, '#33203f');
+        p(12, h + 10, 1, 1, '#33203f');
+        p(16, h + 10, 1, 1, '#33203f');
+      } else {
+        p(14, h + 8, 2, 3, '#33203f');
+        p(14, h + 8, 1, 1, '#fff');
+      }
       p(12, h + 11, 2, 1, '#f0958f');
     }
     if (look.glasses) {
@@ -236,6 +245,25 @@ function drawPerson(p: Paint, look: Look, dir: 'down' | 'up' | 'right', step: St
 export const personSprite = cached((who: keyof typeof LOOKS, dir: Dir, step: Step): Sprite => {
   if (dir === 'left') return flipped(personSprite(who, 'right', step));
   return makeSprite(PERSON_W, PERSON_H, (p) => drawPerson((x, y, w, h, c) => p(x, y + 3, w, h, c), LOOKS[who], dir, step), { ax: 11, ay: 34 });
+});
+
+type Side = 'left' | 'right';
+
+/** Someone in a hug, facing `dir`, without the arm that shows. */
+export const hugSprite = cached((who: keyof typeof LOOKS, dir: Side): Sprite => {
+  if (dir === 'left') return flipped(hugSprite(who, 'right'));
+  return makeSprite(PERSON_W, PERSON_H, (p) => drawPerson((x, y, w, h, c) => p(x, y + 3, w, h, c), LOOKS[who], 'right', 0, true), { ax: 11, ay: 34 });
+});
+
+/** The arm that goes round the other one's back, over both of them. One goes high and the other low. */
+export const hugArmSprite = cached((who: keyof typeof LOOKS, dir: Side, low: boolean): Sprite => {
+  if (dir === 'left') return flipped(hugArmSprite(who, 'right', low));
+  const { coat, mitts } = LOOKS[who];
+  const y = low ? 24 : 21;
+  return makeSprite(26, PERSON_H, (p) => {
+    p(12, y, 10, 2, light(coat, 0.15));
+    p(22, y, 2, 2, mitts);
+  }, { ax: 11, ay: 34 });
 });
 
 /** Sitting on a bird, or a dock: the same person without legs. */

@@ -3,7 +3,7 @@ import { homeSprite } from '../art/buildings';
 import { foeSprite } from '../art/foes';
 import { createGround } from '../art/ground';
 import { goneSprite, nodeSprite } from '../art/nature';
-import { personSprite, seatedSprite, type LOOKS, type Step } from '../art/people';
+import { hugArmSprite, hugSprite, personSprite, seatedSprite, type LOOKS, type Step } from '../art/people';
 import { newCanvas, type Sprite } from '../art/sprite';
 import { bedSprite, furnitureSprite, propSprite } from '../art/things';
 import { BIRDS, type BirdId } from '../logic/birds';
@@ -90,6 +90,23 @@ const BULBS = ['#ffd166', '#ff9ab0', '#a5e6ff', '#b8f0a0'];
 
 const EMOTE_SECONDS = 2.4;
 
+/** How long two people hold each other, how long they take to step together or apart, and how close they get. */
+const HUG_SECONDS = 2.2;
+const HUG_STEP = 0.22;
+const HUG_GAP = 12;
+/** Walking off ends a hug, but not before it has been one. */
+const HUG_LEAST = 0.8;
+
+/** Two people in each other's arms. Only for show: neither has really moved. */
+interface Hug {
+  left: PlayerId;
+  right: PlayerId;
+  t: number;
+  /** 0 where they stand, 1 in each other's arms. */
+  close: number;
+  hearts: number;
+}
+
 /** A little picture in a speech bubble. */
 function drawEmote(ctx: CanvasRenderingContext2D, p: Paint, emote: Emote, x: number, y: number, now: number): void {
   p(x - 8, y - 16, 17, 13, '#33203f');
@@ -130,6 +147,7 @@ export function createWorldView() {
   const yard = new Map<string, YardBird>();
   const shaking = new Map<string, number>();
   const emotes = new Map<PlayerId, { emote: Emote; t: number }>();
+  let hugs: Hug[] = [];
   let shade: HTMLCanvasElement | null = null;
   let walk = 0;
   let snowing = 0;
@@ -190,6 +208,17 @@ export function createWorldView() {
     effects,
     shake: (node: string) => void shaking.set(node, 0.3),
     emote: (player: PlayerId, emote: Emote) => void emotes.set(player, { emote, t: EMOTE_SECONDS }),
+    /** Both people hear of a hug, so this may be called twice for one. */
+    hug(a: Player, b: Player) {
+      const again = hugs.find((g) => (g.left === a.id && g.right === b.id) || (g.left === b.id && g.right === a.id));
+      if (again) {
+        if (again.t > HUG_LEAST) Object.assign(again, { t: HUG_STEP, hearts: 0 });
+        return;
+      }
+      hugs = hugs.filter((g) => ![g.left, g.right].some((id) => id === a.id || id === b.id));
+      const [left, right] = a.x < b.x || (a.x === b.x && a.id < b.id) ? [a, b] : [b, a];
+      hugs.push({ left: left.id, right: right.id, t: 0, close: 0, hearts: 0 });
+    },
     get camera() {
       return camera;
     },
@@ -314,7 +343,9 @@ export function createWorldView() {
         }
       }
 
+      moveHugs();
       for (const player of Object.values(world.players)) if (player.map === me.map) drawPlayer(player);
+      for (const hug of hugs) drawHug(hug);
 
       things.sort((a, b) => a.y - b.y);
       for (const thing of things) thing.draw();
@@ -474,6 +505,8 @@ export function createWorldView() {
         else if (player.busy && player !== me) marks.push(() => drawText(ctx, '...'.slice(0, 1 + (Math.floor(now * 2) % 3)), Math.round(x - cx) - 5, head, '#fff6dc'));
         // Blink while safe after a knock.
         if (player.safe > 0 && player.hearts > 0 && Math.floor(now * 12) % 2 && !player.busy && player.safe < 1.2) return;
+        // `drawHug` draws them, and the bird they hopped off.
+        if (hugs.some((g) => g.left === player.id || g.right === player.id)) return;
         things.push({ y, draw: () => {
           if (player.riding && player.companion) {
             const pose = player.moving ? stridePose(walk, BIRDS[player.companion].speed) : 0;
@@ -491,6 +524,52 @@ export function createWorldView() {
           if (swinging && dir === 'up') drawTool(player);
           stamp(personSprite(player.look, dir, step), x, y);
           if (swinging && dir !== 'up') drawTool(player);
+        } });
+      }
+
+      function moveHugs(): void {
+        hugs = hugs.filter((hug) => {
+          const a = world.players[hug.left];
+          const b = world.players[hug.right];
+          if (!a || !b || a.map !== me.map || b.map !== me.map || Math.hypot(a.x - b.x, a.y - b.y) > 70) return false;
+          hug.t += dt;
+          const over = hug.t > HUG_SECONDS || (hug.t > HUG_LEAST && (a.moving || b.moving));
+          if (over) hug.t = Math.max(hug.t, HUG_SECONDS);
+          hug.close = still ? (over ? 0 : 1) : Math.max(0, Math.min(1, hug.close + ((over ? -1 : 1) * dt) / HUG_STEP));
+          // Hearts when they meet, and again half way.
+          if (hug.close === 1 && hug.t > hug.hearts * 1.1) {
+            hug.hearts += 1;
+            effects.hearts((a.x + b.x) / 2, (a.y + b.y) / 2 - 36);
+          }
+          return !over || hug.close > 0;
+        });
+      }
+
+      function drawHug({ left, right, t, close }: Hug): void {
+        const a = world.players[left]!;
+        const b = world.players[right]!;
+        const midX = (a.x + b.x) / 2;
+        const midY = (a.y + b.y) / 2;
+        const held = close === 1;
+        // A slow rock from side to side, and a squeeze now and then.
+        const sway = held && !still ? Math.round(Math.sin(t * 5)) : 0;
+        const gap = HUG_GAP - (held && !still && Math.sin(t * 5 + 1) > 0.6 ? 1 : 0);
+        const place = (player: Player, side: -1 | 1) => ({
+          look: player.look,
+          dir: side < 0 ? ('right' as const) : ('left' as const),
+          x: player.x + (midX + (side * gap) / 2 - player.x) * close + sway,
+          y: player.y + (midY - player.y) * close,
+        });
+        const both = [place(a, -1), place(b, 1)];
+        const front = Math.max(...both.map((one) => one.y));
+        // A bird that was being ridden stands aside, behind them.
+        [a, b].forEach((player, i) => {
+          if (player.riding && player.companion) drawBird(player.companion, both[i]!.x + (i ? 17 : -17) * close, front - 3, 0, both[i]!.dir);
+        });
+        things.push({ y: front, draw: () => {
+          for (const { x, y } of both) shadow(x, y, 7);
+          for (const { look, dir, x, y } of [...both].sort((one, two) => one.y - two.y)) stamp(held ? hugSprite(look, dir) : personSprite(look, dir, stride), x, y);
+          if (held) both.forEach(({ look, dir, x, y }, i) => stamp(hugArmSprite(look, dir, i === 1), x, y));
         } });
       }
 

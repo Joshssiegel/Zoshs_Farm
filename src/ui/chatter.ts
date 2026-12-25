@@ -17,6 +17,7 @@ export function createChatter() {
   return {
     say: (name: string, text: string, mine: boolean) => add(`${name}:`, text, mine),
     emote: (name: string, emote: Emote, mine: boolean) => add(emote === 'wave' ? name : `${name}:`, EMOTES[emote], mine),
+    hug: (name: string) => add(name, 'gave you a hug ♥', false),
     clear: () => list.replaceChildren(),
   };
 }

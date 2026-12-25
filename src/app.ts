@@ -435,7 +435,11 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if (activity) chatter.say(nameOf(e.player), e.text, e.player === session.me);
       else tags.say(e.player, e.text);
     }
-    else if ((e.type === 'hug' || e.type === 'slept') && near) view.effects.hearts(who.x, who.y - 30);
+    else if (e.type === 'hug') {
+      const friend = session.world.players[e.with];
+      if (near && friend) view.hug(who, friend);
+      else if (activity && e.player === session.me) chatter.hug(nameOf(e.with));
+    } else if (e.type === 'slept' && near) view.effects.hearts(who.x, who.y - 30);
   }
 
   /** What friends are up to. */
