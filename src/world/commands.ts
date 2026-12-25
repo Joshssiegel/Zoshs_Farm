@@ -12,6 +12,8 @@ import { EMOTES, type Emote, type PlayerId } from './state';
 export type Command =
   | { type: 'steer'; x: number; y: number }
   | { type: 'act' }
+  /** Gets up from a seat. Walking off does too, but a phone that walks its own player has to say so. */
+  | { type: 'stand' }
   | { type: 'busy'; on: boolean }
   | { type: 'ride'; on: boolean }
   | { type: 'companion'; bird: BirdId }
@@ -51,6 +53,7 @@ const item = idFrom(isItem);
 const SHAPES: { [T in Command['type']]: Record<Exclude<keyof Extract<Command, { type: T }>, 'type'>, Check> } = {
   steer: { x: number, y: number },
   act: {},
+  stand: {},
   busy: { on: flag },
   ride: { on: flag },
   companion: { bird: keyOf(BIRDS) },

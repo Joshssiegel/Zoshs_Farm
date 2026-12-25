@@ -54,12 +54,14 @@ const furniture: Record<FurnitureId, () => Sprite> = {
     p(12, 1, 5, 5, '#e8647c'); p(17, 2, 2, 2, '#e8647c'); p(13, 1, 3, 1, '#6b4226');
     p(21, 6, 6, 2, '#fff6dc');
   }, { ax: 17, ay: 23 }),
-  chair: () => makeSprite(18, 24, (p) => {
-    p(3, 2, 12, 11, PINE); p(5, 4, 8, 3, light(PINE)); p(5, 9, 8, 1, dark(PINE));
-    box(p, 3, 12, 12, 4, 2, PINE);
-    p(3, 18, 2, 4, dark(PINE)); p(13, 18, 2, 4, dark(PINE));
-    p(4, 12, 10, 2, '#e8647c');
-  }, { ax: 9, ay: 23 }),
+  // Wide enough to show on both sides of whoever sits on it.
+  chair: () => makeSprite(24, 24, (p) => {
+    p(5, 2, 14, 11, PINE); p(7, 4, 10, 3, light(PINE)); p(7, 9, 10, 1, dark(PINE));
+    p(2, 18, 3, 4, dark(PINE)); p(19, 18, 3, 4, dark(PINE));
+    box(p, 2, 12, 20, 4, 2, PINE);
+    p(5, 12, 14, 2, '#e8647c');
+    for (const x of [1, 20]) { p(x, 8, 3, 2, light(PINE)); p(x, 10, 3, 5, dark(PINE)); }
+  }, { ax: 12, ay: 23 }),
   sofa: () => makeSprite(36, 26, (p) => {
     lump(p, [{ x: 10, y: 9, r: 8 }, { x: 18, y: 8, r: 8 }, { x: 26, y: 9, r: 8 }], ['#3f7f86', '#559aa0', '#74b7ba'], 0.04, 0.9);
     p(3, 9, 30, 11, '#559aa0');

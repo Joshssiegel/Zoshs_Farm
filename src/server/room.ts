@@ -158,7 +158,7 @@ export function createRoom(farm: FarmRecord, newKey: () => string, now: () => nu
     guests.delete(link);
     const player = world.players[guest.id]!;
     delete world.players[guest.id];
-    Object.assign(player, { busy: false, moving: false, abed: null, riding: false, swing: 0, safe: 0, steer: { x: 0, y: 0 } });
+    Object.assign(player, { busy: false, moving: false, abed: null, seat: null, riding: false, swing: 0, safe: 0, steer: { x: 0, y: 0 } });
     away.set(guest.id, player);
     // A bird they were with goes back to pecking about.
     for (const bird of world.wild) if (bird.meeting === guest.id) bird.meeting = null;
@@ -226,7 +226,7 @@ export function createRoom(farm: FarmRecord, newKey: () => string, now: () => nu
       return;
     }
     guest.reach -= distance;
-    if (distance > 0) player.abed = null;
+    if (distance > 0) player.abed = player.seat = null;
     player.x = x;
     player.y = y;
     if (DIRS.includes(dir as Dir)) player.dir = dir as Dir;

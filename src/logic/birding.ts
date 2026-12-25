@@ -13,7 +13,8 @@ export type Birding =
   | { phase: 'approach'; fish: FishId; reach: number; scares: number; mood: Mood; t: number; length: number; startled: number; seed: number }
   | { phase: 'eating'; fish: FishId; scares: number; t: number; befriended: boolean | null }
   | { phase: 'befriended'; fish: FishId }
-  | { phase: 'left'; fish: FishId; fed: boolean };
+  /** `fed` is null if the world never said how the meal went. */
+  | { phase: 'left'; fish: FishId; fed: boolean | null };
 
 /** `calm` is safe to move, `wary` is the warning, `watching` is when moving scares it. */
 export type Mood = 'calm' | 'wary' | 'watching';
@@ -22,6 +23,8 @@ export type BirdingEvent = { type: 'reach' } | { type: 'wary' } | { type: 'scare
 
 export const MAX_SCARES = 3;
 export const EATING_SECONDS = 1.6;
+/** How long to wait to hear how it went. The line to a shared farm may have dropped. */
+export const PATIENCE_SECONDS = 8;
 /** Letting go this soon after it looks up still counts as holding still. */
 const GRACE = 0.18;
 const SCARE_SETBACK = 0.18;
@@ -50,6 +53,7 @@ export function updateBirding(state: Birding, bird: BirdId, dt: number, holding:
   const step = Math.min(dt, MAX_DT);
   if (state.phase === 'eating') {
     const t = state.t + step;
+    if (t >= PATIENCE_SECONDS && state.befriended === null) return { birding: { phase: 'left', fish: state.fish, fed: null }, events: [{ type: 'flew' }] };
     if (t < EATING_SECONDS || state.befriended === null) return { birding: { ...state, t }, events: [] };
     return state.befriended
       ? { birding: { phase: 'befriended', fish: state.fish }, events: [{ type: 'friend' }] }

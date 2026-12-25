@@ -75,8 +75,8 @@ export function startBirding(stage: Stage, birdId: number, kind: BirdId, chooseF
             buttons: [{ label: 'Welcome home!', act: count === 1 ? () => stage.welcome(kind) : stage.leave }],
           });
         } else if (event.type === 'flew' && birding.phase === 'left') {
-          if (!birding.fed) session.send({ type: 'leaveBird', bird: birdId, scared: true });
-          hud.say(birding.fed ? 'It flew off, but it will remember that snack. Tap to go back.' : 'You startled it. At least you still have the fish. Tap to go back.');
+          if (birding.fed === false) session.send({ type: 'leaveBird', bird: birdId, scared: true });
+          hud.say(birding.fed === null ? 'Something called it away. Tap to go back.' : birding.fed ? 'It flew off, but it will remember that snack. Tap to go back.' : 'You startled it. At least you still have the fish. Tap to go back.');
         }
       }
       if (birding.phase === 'approach' && birding.mood === 'calm' && since === 0) hud.say('Hold to reach out. Let go when it looks at you!');

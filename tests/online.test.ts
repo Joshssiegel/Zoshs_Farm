@@ -3,10 +3,11 @@ import { HOME_TIERS } from '../src/logic/crafting';
 import { createRoom, foundFarm, MAX_SAID, readFarm, type FarmRecord, type Link } from '../src/server/room';
 import { createUnread } from '../src/session/remarks';
 import { createOnlineSession, type OnlineSession } from '../src/session/online';
-import { PROTOCOL, type Goodbye } from '../src/session/wire';
+import { PROTOCOL, shareOf, type Goodbye } from '../src/session/wire';
 import { defaultSave, addPlayer } from '../src/state/save';
 import { readCommand } from '../src/world/commands';
 import { makeFoe } from '../src/world/foes';
+import { seenAt } from '../src/world/seats';
 import { center, DOORSTEP, type World, type WorldEvent } from '../src/world/state';
 
 /** A host and some phones joined by a pretend network, all on one pretend clock. */
@@ -356,6 +357,105 @@ describe('a shared farm', () => {
     const perSecond = (josh.got - start.got) / 20;
     expect((josh.sent - start.sent) / 20).toBeLessThanOrEqual(10.5);
     expect(perSecond).toBeLessThan(8000);
+  });
+});
+
+describe('a seat on a shared farm', () => {
+  const FRONT = { x: center(62), y: center(41), dir: 'up' as const };
+  /** Puts someone somewhere, on the host and on their own phone alike. */
+  const move = ({ room }: ReturnType<typeof valley>, p: { session: OnlineSession }, to: typeof FRONT) => {
+    Object.assign(room.world.players[p.session.me]!, to);
+    Object.assign(own(p), to);
+  };
+  /** Both in front of the bench in the square. */
+  const square = (latency?: number) => {
+    const all = valley(latency);
+    move(all, all.josh, FRONT);
+    move(all, all.sam, { ...FRONT, x: center(63) });
+    all.run(0.5);
+    return all;
+  };
+  const seats = (p: { session: OnlineSession }) => Object.fromEntries(Object.values(p.session.world.players).map((one) => [one.name, one.seat?.place ?? null]));
+  const act = (p: { session: OnlineSession }) => p.session.send({ type: 'act' });
+  const steer = (p: { session: OnlineSession }, x: number, y: number) => p.session.send({ type: 'steer', x, y });
+
+  it('looks the same on both phones', () => {
+    const { josh, sam, run } = square();
+    act(josh);
+    act(sam);
+    run(0.5);
+    expect(seats(josh)).toEqual({ Josh: 0, Sam: 1 });
+    expect(seats(sam)).toEqual(seats(josh));
+    for (const who of [josh, sam]) expect(seenAt(josh.session.world, seen(josh, who))).toEqual(seenAt(sam.session.world, seen(sam, who)));
+  });
+
+  it('gives the last place to one of two who tap at once', () => {
+    const all = square(0.15);
+    const { josh, sam, phone, run } = all;
+    const third = phone({ name: 'Kit', look: 'sky' });
+    run(0.8);
+    act(josh);
+    run(0.6);
+    move(all, third, FRONT);
+    run(0.6);
+    act(sam);
+    act(third);
+    run(1);
+    for (const p of [josh, sam, third]) expect(seats(p)).toEqual({ Josh: 0, Sam: 1, Kit: null });
+  });
+
+  it.each([['away', 0, 1], ['against the bench', 0, -1]])('is left on both phones by walking %s', (_label, x, y) => {
+    const { josh, sam, run } = square();
+    act(josh);
+    run(0.5);
+    steer(josh, x, y);
+    run(1 / 60);
+    expect(seats(josh).Josh).toBeNull();
+    run(0.1);
+    steer(josh, 0, 0);
+    run(0.6);
+    expect(seats(josh)).toEqual({ Josh: null, Sam: null });
+    expect(seats(sam)).toEqual(seats(josh));
+    expect(seen(sam, josh).y).toBeCloseTo(own(josh).y, -1);
+  });
+
+  it('is not kept by someone whose thumb never left the stick', () => {
+    const { josh, sam, run } = square(0.15);
+    act(josh);
+    steer(josh, 0, 1);
+    run(1);
+    steer(josh, 0, 0);
+    run(1);
+    expect(seats(josh).Josh).toBeNull();
+    expect(seats(sam).Josh).toBeNull();
+    expect(own(josh).y).toBeGreaterThan(FRONT.y + 40);
+  });
+
+  it('is free again when the line drops, and they come back standing where they were', () => {
+    const { josh, sam, run, setOnline } = square();
+    act(josh);
+    act(sam);
+    run(0.5);
+    setOnline(false);
+    sam.cut();
+    run(1);
+    expect(seats(josh)).toEqual({ Josh: 0 });
+    setOnline(true);
+    run(10);
+    expect(sam.session.state).toBe('live');
+    expect(seats(sam)).toEqual({ Josh: 0, Sam: null });
+    expect(seats(josh)).toEqual(seats(sam));
+    expect(own(sam)).toMatchObject({ y: FRONT.y });
+  });
+
+  it('means nothing new in the rows of people who are not sitting', () => {
+    const { room, josh, run } = square();
+    const row = (id: string) => shareOf(room.world, () => false).players[id]!;
+    expect(row('p1')).toHaveLength(8);
+    act(josh);
+    run(0.3);
+    expect(row('p1').slice(8)).toEqual([{ x: 62, y: 40, place: 0 }]);
+    expect(row('p2')).toHaveLength(8);
   });
 });
 

@@ -10,6 +10,7 @@ import { buyPrice, NPCS } from '../logic/townsfolk';
 import type { Command } from './commands';
 import { hitFoes } from './foes';
 import { houseFootprint, inRect, TILE, type NodeKind } from './map';
+import { freePlace, seatsOn, shareSeat } from './seats';
 import { blocked, fits, mapOf, placedAt } from './space';
 import { center, cleanName, DOORSTEP, maxHearts, type Player, type PlayerId, type Target, type World, type WorldEvent } from './state';
 import { targetFor } from './targets';
@@ -100,6 +101,7 @@ function swing(world: World, player: Player, tellTo: TellTo): void {
 export function moveTo(player: Player, map: Player['map'], x: number, y: number, dir: Player['dir'], tell: Tell): void {
   Object.assign(player, { map, x, y, dir });
   player.push.t = 0;
+  player.seat = null;
   tell({ type: 'moved', map });
 }
 
@@ -127,6 +129,7 @@ function act(world: World, player: Player, tellTo: TellTo): void {
   };
   if (!target || target.type === 'foe') {
     dismount();
+    player.seat = null;
     squareUp(world, player, target);
     swing(world, player, tellTo);
   } else if (target.type === 'node') {
@@ -140,6 +143,14 @@ function act(world: World, player: Player, tellTo: TellTo): void {
     moveTo(player, 'house', center(door.x), door.y * TILE - 2, 'up', tell);
   } else if (target.type === 'leave') {
     moveTo(player, 'valley', DOORSTEP.x, DOORSTEP.y, 'down', tell);
+  } else if (target.type === 'seat') {
+    const { x, y } = target;
+    const place = freePlace(world, player, seatsOn(world, player.map).find((s) => s.x === x && s.y === y)!);
+    if (place === null) return;
+    dismount();
+    player.seat = { x, y, place };
+  } else if (target.type === 'stand') {
+    player.seat = null;
   } else {
     if (target.type === 'bird') {
       const bird = world.wild.find((b) => b.id === target.id)!;
@@ -208,6 +219,9 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
     case 'act':
       if (!player.busy) act(world, player, tellTo);
       return;
+    case 'stand':
+      player.seat = null;
+      return;
     case 'busy':
       player.busy = command.on;
       return;
@@ -218,6 +232,7 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
       }
       if (player.riding === command.on) return;
       player.riding = command.on;
+      player.seat = null;
       tell({ type: 'riding', on: command.on });
       return;
     case 'companion':
@@ -264,6 +279,8 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
     case 'hug': {
       const friend = friendNear(world, player, command.to);
       if (!friend) return;
+      // Side by side on one seat is close enough. Otherwise people get up for a hug.
+      if (!shareSeat(player, friend)) player.seat = friend.seat = null;
       for (const [a, b] of [[player, friend], [friend, player]] as const) {
         a.hearts = Math.min(maxHearts(a), a.hearts + 1);
         tellTo(a)({ type: 'hug', with: b.id });
@@ -303,7 +320,7 @@ export function carryOut(world: World, player: Player, command: Command, tellTo:
         return !hit;
       });
       for (const p of Object.values(world.players)) {
-        if (p.map === 'valley' && !fits(world, 'valley', p.x, p.y)) Object.assign(p, DOORSTEP);
+        if (p.map === 'valley' && !fits(world, 'valley', p.x, p.y)) Object.assign(p, DOORSTEP, { seat: null });
       }
       gainXp(player, 40, tell);
       tell({ type: 'built', tier: world.home.tier });
