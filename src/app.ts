@@ -500,7 +500,7 @@ export function createApp(slot: SaveSlot, layout: Layout, farms: FarmList) {
       if (whispered === lanterns.until) return;
       whispered = lanterns.until;
       chatter.note('The Lantern Festival', 'is on in the square. No hurry, it goes on a while.');
-    } else if (announced?.until !== lanterns.until && !talk.open) {
+    } else if (announced?.until !== lanterns.until && !talk.open && !panel.open) {
       announced = lanterns;
       const me = myself(session);
       const there = me.map === 'valley' && biomeAt(me.x / TILE, me.y / TILE) === 'town';

@@ -128,3 +128,18 @@ The fishing game became one activity in a whole world. Where the older notes bel
 1. `npm run dev -- --host` and play all three fish on your phone. Judge difficulty, text size and sound (check the iPhone's silent switch).
 2. Deploy (see the README), add it to the home screen, then try it in aeroplane mode.
 3. Catch something, deploy a small change, reopen the app and check the save is still there.
+
+
+## Ideas for another day
+
+A team of five agents (director, engineer, designer, producer, tester) proposed and voted on these. The first three won their round and are next in line; none is started.
+
+- **Snowball fight:** "Throw" on snow or near a snowman, whenever the button has nothing better to do. A hit gives a three-second snow hat, and a hug melts it. Only ever play: no hearts lost, nothing happens to anyone fishing, sitting, in bed or in a window. Alone, Pip throws one back.
+- **Raise the house together:** add materials bit by bit from either bag, and the house goes up in three visible stages. Same total cost. Nothing may be lost or counted twice.
+- **Who lives in the fishbowl?** Pick any fish from your bag to swim in it. Swapping gives the old one back.
+- **Garden patch:** plant, water, pick. Nothing wilts, and friends can water.
+- **Friends on the map**, as named pins.
+- **Wren's sightings:** one rare bird a day that really is where Wren says. Rare birds are hard to find now: in a simulation flamingos were out about 12% of the daytime, swans 10-15% of the night.
+- **Smaller ones:** stargazing from a bench, cocoa for two on a seat, a sign with the farm's name, Pip keeping you company on a bench, supper to share on a table, footprints in the snow, roomier bird cards in the journal at 320 px, the town fire with neighbours round it, a scrapbook of firsts, two people on one bird, a race against Pip.
+
+Known limits the team found: there is still no way to remove someone from a shared farm, and it remembers at most 40 people for good. A furniture item added later would break phones still on an older version if it is placed on a shared farm (`worldView.ts` reads its size unchecked).

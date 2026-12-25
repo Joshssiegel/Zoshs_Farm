@@ -18,7 +18,7 @@ import { letterFor } from '../world/mail';
 import { bedAt, biomeAt, houseFootprint, T, terrainAt, TILE, YARD, type GameMap, type PropKind } from '../world/map';
 import { lanternsOwed } from '../world/festival';
 import { seatmate, seatOf, seenAt, shareSeat } from '../world/seats';
-import { mapOf, nodeGrown } from '../world/space';
+import { fits, mapOf, nodeGrown } from '../world/space';
 import { buddyLook, center, type Dir, type Emote, type Player, type PlayerId, type Target, type World } from '../world/state';
 import { facing } from '../world/targets';
 import { cheerAt, cheerSprite, wayOut, type Cheer } from './cheers';
